@@ -89,3 +89,7 @@ select { height: 46px; padding: 0 12px; border: 2px solid var(--amarillo); borde
 .victoria { text-align: center; font-family: 'Russo One', sans-serif; font-size: 44px; color: var(--amarillo); text-shadow: 0 0 26px var(--amarillo); animation: brillo 1.2s ease-in-out infinite alternate; }
 .reel { display: flex; justify-content: center; gap: 24px; font-family: 'Russo One', sans-serif; font-size: 40px; padding: 20px; border: 3px solid var(--amarillo); border-radius: 20px; background: var(--tarjeta); }
 .reel span { min-width: 280px; text-align: center; color: var(--cian); }
+.cartas { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
+.carta { padding: 12px; border: 3px solid var(--gris); border-radius: 16px; background: var(--tarjeta); display: flex; flex-direction: column; gap: 6px; text-align: center; }
+.carta b { font-family: 'Russo One', sans-serif; font-weight: 400; font-size: 20px; }
+.carta .vidas { color: #FF3D71; font-size: 22px; min-height: 26px; }
