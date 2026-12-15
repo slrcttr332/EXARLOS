@@ -95,14 +95,70 @@
       '<div class="fila"><b>Sumar participante</b><input type="text" data-campo="nuevo" placeholder="Nombre" value="' + esc(borrador.nuevo) + '">' + ramas + equipos + '<button class="principal" data-accion="sumar">+ Agregar</button></div>' +
       (mensaje ? '<div class="aviso">' + esc(mensaje) + '</div>' : '') +
       '<div class="columnas">' + cols + '</div>' +
-      '<div class="fila proximo"><button disabled>Cronograma</button><button disabled>Sorteo y duelos</button><button disabled>Eliminación</button><button disabled>Etapa individual</button><span>Próximamente</span></div>' +
+      '<div class="fila"><a class="btn principal" href="#/temporada/' + t.id + '/cronograma">Cronograma</a></div><div class="fila proximo"><button disabled>Sorteo y duelos</button><button disabled>Eliminación</button><button disabled>Etapa individual</button><span>Próximamente</span></div>' +
       '<div class="fila"><button class="peligro" data-accion="borrarTemporada" data-id="' + t.id + '">Borrar esta temporada</button></div>';
+  }
+
+  // ---------- cronograma ----------
+  const DIAS = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes'];
+  const SEMANA_BASE = ['ventaja', 'ruta', 'medalla', 'super1', 'super2'];
+  const ORDEN_EVENTOS = ['ventaja', 'ruta', 'medalla', 'super1', 'super2', 'libre'];
+  let semanaSel = 0;
+
+  // Cada cuarta semana la medalla es transferible y la ruta se juega por equipos
+  function infoEvento(clave, n, zona, rama) {
+    const cuarta = n % 4 === 0;
+    if (zona) return ['⚠️', 'Zona de riesgo', 'Juegan todos los ' + (rama === 'H' ? 'hombres' : 'mujeres') + ', 1 vs 1 a 1 vida. Quien no gane en todo el día va nominado. Sin ventaja grupal.', '#FF7A1A'];
+    return {
+      ventaja: ['🚀', 'Ventaja grupal', 'El equipo ganador empieza las supervivencias con 2 puntos.', '#FFD23F'],
+      ruta: cuarta ? ['⚡', 'Ruta por equipos', 'Hombres y mujeres por separado, rojos vs azules, a 10 puntos. El equipo ganador se lleva token.', '#3DF5FF']
+                   : ['⚡', 'Ruta de campeones', '1 vs 1 a 2 vidas. El último con vida gana el token.', '#3DF5FF'],
+      medalla: cuarta ? ['🌟', 'Medalla transferible', 'Duelos mixtos a 2 vidas, un solo ganador. Vida extra propia o para otra persona.', '#C77DFF']
+                      : ['🏅', 'Medallas', 'Hombres y mujeres por separado, torneo a 2 vidas: oro, plata y bronce.', '#FFB020'],
+      super1: ['🔥', 'Supervivencia 1', 'Primer equipo en llegar a 10.', '#D5124F'],
+      super2: ['💀', 'Supervivencia 2', 'Primer equipo en llegar a 10. Si los riesgos son de ramas distintas y quedan 1-1, el viernes sigue una tercera.', '#D5124F'],
+      libre: ['💤', 'Sin evento', 'Día de descanso.', '#6B7280']
+    }[clave];
+  }
+
+  function pintarCrono(id) {
+    const t = datos.temporadas.find(function (x) { return x.id === id; });
+    if (!t) return '<a class="atras" href="#/">← Inicio</a><div class="vacio">No encontré esa temporada.</div>';
+    if (!t.semanas || !t.semanas.length) t.semanas = [{ eventos: SEMANA_BASE.slice(), riesgo: [null, null], habilitada: false }];
+    if (semanaSel >= t.semanas.length) semanaSel = t.semanas.length - 1;
+    const w = t.semanas[semanaSel], n = semanaSel + 1;
+    const zona = w.riesgo[0] !== null && w.riesgo[0] === w.riesgo[1];
+    const semanas = t.semanas.map(function (s, i) { return '<button class="' + (i === semanaSel ? 'activo' : '') + '" data-accion="semana" data-valor="' + i + '">Semana ' + (i + 1) + (s.habilitada ? ' ● en juego' : '') + '</button>'; }).join('');
+    const riesgos = t.equipos.map(function (e, i) {
+      const botones = [['H', 'Hombres'], ['M', 'Mujeres']].map(function (r) { return '<button class="' + (w.riesgo[i] === r[0] ? 'amarillo' : '') + '" data-accion="riesgo" data-eq="' + i + '" data-valor="' + r[0] + '">' + r[1] + '</button>'; }).join('');
+      return '<span class="etiqueta" style="background:' + e.color + '">' + esc(e.nombre) + '</span>' + botones;
+    }).join('<span class="sep"></span>');
+    const aviso = zona ? '⚠️ ¡Zona de riesgo habilitada!' : (w.riesgo[0] !== null && w.riesgo[1] !== null ? 'Ramas distintas: no hay zona de riesgo' : 'Marca la rama en riesgo de cada equipo');
+    const dias = DIAS.map(function (dia, i) {
+      const z = i === 0 && zona, e = infoEvento(z ? 'x' : w.eventos[i], n, z, w.riesgo[0]);
+      let nota = e[2];
+      if (i === 4 && w.eventos[4] === 'super2' && zona) nota = 'Primer equipo en llegar a 10. Con zona de riesgo no hay tercera supervivencia.';
+      return tarjetaDia(dia, e, nota, z ? '' : '<button data-accion="cambiar" data-dia="' + i + '">Cambiar evento</button>');
+    }).join('') + tarjetaDia('Domingo', ['❤️', 'Duelo de eliminación', 'Entre 3 nominados a 5 vidas (en la etapa individual, 2 nominados a 7). No cuenta para efectividad.', '#D5124F'], null, '');
+    return '<a class="atras" href="#/temporada/' + t.id + '">← ' + esc(t.nombre) + '</a><h1>CRONOGRAMA</h1>' +
+      '<div class="fila">' + semanas + '<button data-accion="addSemana">+ Semana</button></div>' +
+      '<div class="fila riesgo"><b class="amarillo-txt">¿Quién corre riesgo?</b>' + riesgos + '<b>' + aviso + '</b></div>' +
+      '<div class="dias">' + dias + '</div>' +
+      '<div class="fila"><button class="principal ' + (w.habilitada ? 'verde-fondo' : '') + '" data-accion="habilitar">' + (w.habilitada ? '✔ Semana ' + n + ' habilitada' : '▶ Habilitar semana ' + n) + '</button>' +
+      '<button class="peligro" data-accion="delSemana">Borrar última semana</button></div>' +
+      '<div class="aviso">Al habilitar una semana, solo sus eventos estarán disponibles para jugar.</div>';
+  }
+
+  function tarjetaDia(dia, e, nota, boton) {
+    return '<div class="dia" style="border-color:' + e[3] + ';box-shadow:0 0 22px ' + e[3] + '66"><div class="titulo">' + dia + '</div><div class="icono">' + e[0] + '</div>' +
+      '<div class="titulo" style="color:' + e[3] + '">' + e[1] + '</div><p>' + (nota === null ? e[2] : nota) + '</p>' + boton + '</div>';
   }
 
   // ---------- navegación ----------
   function pintar() {
     const ruta = location.hash.replace(/^#\/?/, '').split('/');
     if (ruta[0] === 'nueva') { if (!borrador || borrador.tipo) borrador = nuevoBorrador(); app.innerHTML = pintarNueva(); }
+    else if (ruta[0] === 'temporada' && ruta[2] === 'cronograma') { app.innerHTML = pintarCrono(ruta[1]); }
     else if (ruta[0] === 'temporada') { if (!borrador || !borrador.tipo) borrador = { tipo: 'sumar', nuevo: '', rama: 'H', equipo: 0 }; app.innerHTML = pintarTemporada(ruta[1]); }
     else { app.innerHTML = pintarInicio(); }
   }
@@ -150,6 +206,12 @@
     else if (accion === 'equipoNuevo') borrador.equipo = v === '' ? null : Number(v);
     else if (accion === 'mover') { const p = borrador.lista.find(function (x) { return x.id === id; }); p.equipo = p.equipo === Number(v) ? null : Number(v); }
     else if (accion === 'vaciar') borrador.lista = [];
+    else if (accion === 'semana') semanaSel = Number(v);
+    else if (accion === 'addSemana') { const t = temporadaActual(); t.semanas.push({ eventos: SEMANA_BASE.slice(), riesgo: [null, null], habilitada: false }); semanaSel = t.semanas.length - 1; guardar(); }
+    else if (accion === 'delSemana') { const t = temporadaActual(); if (t.semanas.length > 1 && confirm('¿Borrar la última semana?')) { t.semanas.pop(); guardar(); } }
+    else if (accion === 'riesgo') { const w = temporadaActual().semanas[semanaSel], i = Number(el.dataset.eq); w.riesgo[i] = w.riesgo[i] === v ? null : v; guardar(); }
+    else if (accion === 'cambiar') { const w = temporadaActual().semanas[semanaSel], i = Number(el.dataset.dia); w.eventos[i] = ORDEN_EVENTOS[(ORDEN_EVENTOS.indexOf(w.eventos[i]) + 1) % ORDEN_EVENTOS.length]; guardar(); }
+    else if (accion === 'habilitar') { const t = temporadaActual(), w = t.semanas[semanaSel], antes = w.habilitada; t.semanas.forEach(function (s) { s.habilitada = false; }); w.habilitada = !antes; guardar(); }
     else if (accion === 'traer') {
       const t = datos.temporadas.find(function (x) { return x.id === v; });
       t.participantes.forEach(function (p) { if (!yaExiste(borrador.lista, p.nombre)) borrador.lista.push({ id: uid(), nombre: p.nombre, rama: p.rama, equipo: null }); });
