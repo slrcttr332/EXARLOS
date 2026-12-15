@@ -95,7 +95,7 @@
       '<div class="fila"><b>Sumar participante</b><input type="text" data-campo="nuevo" placeholder="Nombre" value="' + esc(borrador.nuevo) + '">' + ramas + equipos + '<button class="principal" data-accion="sumar">+ Agregar</button></div>' +
       (mensaje ? '<div class="aviso">' + esc(mensaje) + '</div>' : '') +
       '<div class="columnas">' + cols + '</div>' +
-      '<div class="fila"><a class="btn principal" href="#/temporada/' + t.id + '/cronograma">Cronograma</a></div><div class="fila proximo"><button disabled>Sorteo y duelos</button><button disabled>Eliminación</button><button disabled>Etapa individual</button><span>Próximamente</span></div>' +
+      '<div class="fila"><a class="btn principal" href="#/temporada/' + t.id + '/cronograma">Cronograma</a></div><div class="fila proximo"><button disabled>Competencias</button><button disabled>Eliminación</button><button disabled>Etapa individual</button><span>Próximamente</span></div>' +
       '<div class="fila"><button class="peligro" data-accion="borrarTemporada" data-id="' + t.id + '">Borrar esta temporada</button></div>';
   }
 
@@ -121,6 +121,14 @@
     }[clave];
   }
 
+  // ¿La competencia del día es de equipo o individual?
+  function tipoEvento(clave, n, zona) {
+    if (zona) return 'Individual';
+    if (clave === 'libre') return '';
+    if (clave === 'ruta') return n % 4 === 0 ? 'Equipo' : 'Individual';
+    return clave === 'medalla' ? 'Individual' : 'Equipo';
+  }
+
   function pintarCrono(id) {
     const t = datos.temporadas.find(function (x) { return x.id === id; });
     if (!t) return '<a class="atras" href="#/">← Inicio</a><div class="vacio">No encontré esa temporada.</div>';
@@ -134,24 +142,35 @@
       return '<span class="etiqueta" style="background:' + e.color + '">' + esc(e.nombre) + '</span>' + botones;
     }).join('<span class="sep"></span>');
     const aviso = zona ? '⚠️ ¡Zona de riesgo habilitada!' : (w.riesgo[0] !== null && w.riesgo[1] !== null ? 'Ramas distintas: no hay zona de riesgo' : 'Marca la rama en riesgo de cada equipo');
+    const tipos = [];
     const dias = DIAS.map(function (dia, i) {
       const z = i === 0 && zona, e = infoEvento(z ? 'x' : w.eventos[i], n, z, w.riesgo[0]);
       let nota = e[2];
       if (i === 4 && w.eventos[4] === 'super2' && zona) nota = 'Primer equipo en llegar a 10. Con zona de riesgo no hay tercera supervivencia.';
-      return tarjetaDia(dia, e, nota, z ? '' : '<button data-accion="cambiar" data-dia="' + i + '">Cambiar evento</button>');
-    }).join('') + tarjetaDia('Domingo', ['❤️', 'Duelo de eliminación', 'Entre 3 nominados a 5 vidas (en la etapa individual, 2 nominados a 7). No cuenta para efectividad.', '#D5124F'], null, '');
+      const tipo = tipoEvento(w.eventos[i], n, z);
+      tipos.push(tipo);
+      return tarjetaDia(dia, e, nota, z ? '' : '<button data-accion="cambiar" data-dia="' + i + '">Cambiar evento</button>', tipo);
+    }).join('') + tarjetaDia('Domingo', ['❤️', 'Duelo de eliminación', 'Entre 3 nominados a 5 vidas (en la etapa individual, 2 nominados a 7). No cuenta para efectividad.', '#D5124F'], null, '', 'Individual');
+    tipos.push('Individual');
+    const nEq = tipos.filter(function (x) { return x === 'Equipo'; }).length, nInd = tipos.filter(function (x) { return x === 'Individual'; }).length;
+    const mezcla = '<div class="aviso ' + (nEq && nInd ? 'ok' : 'mal') + '">Esta semana: ' + nEq + ' de equipo y ' + nInd + ' individuales' + (nEq && nInd ? ' ✔ mezclada' : ' · falta mezclar equipo con individual') + '</div>';
+    const gente = t.participantes.slice().sort(function (a, b) { return a.nombre.localeCompare(b.nombre); });
+    const golden = n < 2 ? '<div class="aviso">La semana 1 no tiene Golden One. Aparece desde la semana 2.</div>' :
+      '<div class="fila riesgo"><b class="amarillo-txt">👑 Golden One de la semana</b><select data-accion="golden" aria-label="Golden One"><option value="">Sin elegir</option>' +
+      gente.map(function (p) { return '<option value="' + p.id + '"' + (w.golden === p.id ? ' selected' : '') + '>' + marca(p.rama) + esc(p.nombre) + ' (' + esc(t.equipos[p.equipo].nombre) + ')</option>'; }).join('') +
+      '</select><span>Inmune toda la semana, le toque o no riesgo en su equipo.</span></div>';
     return '<a class="atras" href="#/temporada/' + t.id + '">← ' + esc(t.nombre) + '</a><h1>CRONOGRAMA</h1>' +
       '<div class="fila">' + semanas + '<button data-accion="addSemana">+ Semana</button></div>' +
-      '<div class="fila riesgo"><b class="amarillo-txt">¿Quién corre riesgo?</b>' + riesgos + '<b>' + aviso + '</b></div>' +
-      '<div class="dias">' + dias + '</div>' +
+      golden + '<div class="fila riesgo"><b class="amarillo-txt">¿Quién corre riesgo?</b>' + riesgos + '<b>' + aviso + '</b></div>' +
+      mezcla + '<div class="dias">' + dias + '</div>' +
       '<div class="fila"><button class="principal ' + (w.habilitada ? 'verde-fondo' : '') + '" data-accion="habilitar">' + (w.habilitada ? '✔ Semana ' + n + ' habilitada' : '▶ Habilitar semana ' + n) + '</button>' +
       '<button class="peligro" data-accion="delSemana">Borrar última semana</button></div>' +
       '<div class="aviso">Al habilitar una semana, solo sus eventos estarán disponibles para jugar.</div>';
   }
 
-  function tarjetaDia(dia, e, nota, boton) {
+  function tarjetaDia(dia, e, nota, boton, tipo) {
     return '<div class="dia" style="border-color:' + e[3] + ';box-shadow:0 0 22px ' + e[3] + '66"><div class="titulo">' + dia + '</div><div class="icono">' + e[0] + '</div>' +
-      '<div class="titulo" style="color:' + e[3] + '">' + e[1] + '</div><p>' + (nota === null ? e[2] : nota) + '</p>' + boton + '</div>';
+      '<div class="titulo" style="color:' + e[3] + '">' + e[1] + '</div>' + (tipo ? '<span class="tipo ' + (tipo === 'Equipo' ? 'tipo-eq' : 'tipo-ind') + '">' + tipo + '</span>' : '') + '<p>' + (nota === null ? e[2] : nota) + '</p>' + boton + '</div>';
   }
 
   // ---------- navegación ----------
@@ -185,6 +204,7 @@
   });
 
   app.addEventListener('change', function (e) {
+    if (e.target.dataset.accion === 'golden') { const w = temporadaActual().semanas[semanaSel]; w.golden = e.target.value || null; guardar(); return; }
     if (e.target.dataset.accion !== 'cargar' || !e.target.files[0]) return;
     Almacen.leerRespaldo(e.target.files[0]).then(function (d) {
       if (!confirm('Esto reemplaza todo lo que tienes ahora por el respaldo. ¿Continuar?')) return;

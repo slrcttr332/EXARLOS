@@ -64,3 +64,7 @@ a.atras { color: var(--cian); font-weight: 700; text-decoration: none; }
 .sep { width: 20px; }
 .verde-fondo { background: var(--verde); border-color: var(--verde); }
 @media (max-width: 1100px) { .dias { grid-template-columns: repeat(3, 1fr); } }
+.tipo { padding: 3px 12px; border-radius: 999px; font-size: 13px; font-weight: 700; color: var(--fondo); }
+.tipo-eq { background: var(--cian); }
+.tipo-ind { background: var(--amarillo); }
+select { height: 46px; padding: 0 12px; border: 2px solid var(--amarillo); border-radius: 12px; background: var(--fondo); color: var(--letra); font-size: 16px; }
