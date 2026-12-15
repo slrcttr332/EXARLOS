@@ -68,3 +68,24 @@ a.atras { color: var(--cian); font-weight: 700; text-decoration: none; }
 .tipo-eq { background: var(--cian); }
 .tipo-ind { background: var(--amarillo); }
 select { height: 46px; padding: 0 12px; border: 2px solid var(--amarillo); border-radius: 12px; background: var(--fondo); color: var(--letra); font-size: 16px; }
+
+/* Golden One */
+.golden { display: flex; align-items: center; gap: 18px; padding: 14px 22px; border: 3px solid var(--amarillo); border-radius: 20px; background: linear-gradient(90deg, #2A2208, var(--tarjeta)); box-shadow: 0 0 28px #FFD23F88; }
+.corona { font-size: 56px; line-height: 1; }
+.golden-centro { flex: 1; display: flex; flex-direction: column; gap: 2px; }
+.golden-tit { color: var(--amarillo); font-weight: 700; }
+.golden-nombre { font-family: 'Russo One', sans-serif; font-size: 36px; color: var(--amarillo); text-shadow: 0 0 16px var(--amarillo); }
+.golden-nota { font-size: 14px; }
+.dorado { background: var(--amarillo); color: var(--fondo); border-color: var(--amarillo); font-family: 'Russo One', sans-serif; font-weight: 400; }
+.selector { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px; border: 2px dashed var(--amarillo); border-radius: 16px; }
+.ficha { border-width: 3px; }
+.ficha.sel { background: var(--amarillo); color: var(--fondo); }
+/* Duelos */
+.marcador { display: flex; justify-content: center; align-items: center; gap: 24px; font-family: 'Russo One', sans-serif; font-size: 30px; }
+.marcador b { font-size: 84px; font-weight: 400; text-shadow: 0 0 22px var(--cian); }
+.ronda { display: flex; flex-direction: column; gap: 8px; padding: 14px; border: 2px solid #44445F; border-radius: 18px; background: var(--tarjeta); }
+.duelo { display: grid; grid-template-columns: 40px 1fr 40px 1fr; gap: 10px; align-items: center; text-align: center; }
+.lado { min-height: 52px; border-width: 3px; font-size: 18px; }
+.victoria { text-align: center; font-family: 'Russo One', sans-serif; font-size: 44px; color: var(--amarillo); text-shadow: 0 0 26px var(--amarillo); animation: brillo 1.2s ease-in-out infinite alternate; }
+.reel { display: flex; justify-content: center; gap: 24px; font-family: 'Russo One', sans-serif; font-size: 40px; padding: 20px; border: 3px solid var(--amarillo); border-radius: 20px; background: var(--tarjeta); }
+.reel span { min-width: 280px; text-align: center; color: var(--cian); }
