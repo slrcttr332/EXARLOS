@@ -318,6 +318,8 @@
     const t = temporadaActual(), w = semanaHabilitada(t), n = t.semanas.indexOf(w) + 1, modo = modoDia(w, dia, n), s = estadoInd(w, dia, rama, false);
     if (!s || s.duel.indexOf(ganador) < 0) return;
     const perdedor = s.duel[0] === ganador ? s.duel[1] : s.duel[0];
+    if (!s.reg) s.reg = [];
+    s.reg.push([ganador, perdedor]);   // cada duelo queda anotado: [ganador, perdedor]
     if (modo === 'zona') { s.safe.push(ganador); s.duel = []; guardar(); return; }
     s.lv[perdedor] = vidaInd(s, modo, perdedor) - 1;
     if (modo === 'ruta') { s.duel = []; guardar(); return; }
