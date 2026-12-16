@@ -96,7 +96,7 @@
       '<div class="fila"><b>Sumar participante</b><input type="text" data-campo="nuevo" placeholder="Nombre" value="' + esc(borrador.nuevo) + '">' + ramas + equipos + '<button class="principal" data-accion="sumar">+ Agregar</button></div>' +
       (mensaje ? '<div class="aviso">' + esc(mensaje) + '</div>' : '') +
       '<div class="columnas">' + cols + '</div>' +
-      '<div class="fila"><a class="btn principal" href="#/temporada/' + t.id + '/cronograma">Cronograma</a></div><div class="fila"><a class="btn principal" href="#/temporada/' + t.id + '/competencias">Competencias</a></div><div class="fila"><a class="btn principal" href="#/temporada/' + t.id + '/etapa">🛡️ Etapa individual y gran final</a></div>' +
+      '<div class="fila"><a class="btn principal" href="#/temporada/' + t.id + '/cronograma">Cronograma</a></div><div class="fila"><a class="btn principal" href="#/temporada/' + t.id + '/competencias">Competencias</a></div>' + (t.etapa || etapaLista(t) ? '<div class="fila"><a class="btn principal" href="#/temporada/' + t.id + '/etapa">🛡️ Etapa individual y gran final</a></div>' : '<div class="fila"><button disabled>🔒 Etapa individual y gran final</button></div><div class="aviso">' + faltaEtapa(t) + '</div>') + '' +
       '<div class="fila"><button class="peligro" data-accion="borrarTemporada" data-id="' + t.id + '">Borrar esta temporada</button></div>';
   }
 
@@ -494,7 +494,7 @@
   }
 
   // ----- nominados -----
-  function candidatos(t, w) { return activos(t, w).filter(function (p) { return p.rama === w.riesgo[p.equipo] && p.id !== w.golden; }); }
+  function candidatos(t, w) { const fuera = blindados(t, w); return activos(t, w).filter(function (p) { return p.rama === w.riesgo[p.equipo] && p.id !== w.golden && fuera.indexOf(p.id) < 0; }); }
 
   function sugerir(t, w) {
     const global = marcas(t.semanas.slice(0, t.semanas.indexOf(w) + 1)), semana = marcas([w]), cand = candidatos(t, w), lista = [];
@@ -508,7 +508,7 @@
     if (zona) {
       const s = w.juegos && w.juegos['0-' + w.riesgo[0]];
       const libres = s ? idsInd(t, w, 'zona', w.riesgo[0]).filter(function (i) { return s.safe.indexOf(i) < 0; }) : [];
-      if (libres.length === 1 && libres[0] !== w.golden) lista.push({ id: libres[0], motivo: 'Perdió la zona de riesgo' });
+      if (libres.length === 1 && cand.some(function (p) { return p.id === libres[0]; })) lista.push({ id: libres[0], motivo: 'Perdió la zona de riesgo' });
     }
     if (g.length !== 2 || g[0] === null || g[1] === null) return lista;
     let pierde = g[0] === g[1] ? 1 - g[0] : null;
@@ -529,7 +529,7 @@
       const sug = sugerir(t, w), cand = candidatos(t, w), m = marcas(t.semanas.slice(0, t.semanas.indexOf(w) + 1)), ms = marcas([w]);
       const huecos = [0, 1, 2].map(function (i) { return seleccion['nom' + i] !== undefined ? seleccion['nom' + i] : sug[i] ? sug[i].id : ''; });
       const listo = huecos.every(Boolean) && new Set(huecos).size === 3;
-      return titulo + '<div class="aviso">La página sugiere, tú decides.' + (sug.length < 3 ? ' Faltan competencias o resultados: completa a mano.' : '') + '</div><div class="columnas">' +
+      return titulo + avisoTokens(t, w) + '<div class="aviso">La página sugiere, tú decides.' + (sug.length < 3 ? ' Faltan competencias o resultados: completa a mano.' : '') + '</div><div class="columnas">' +
         huecos.map(function (id, i) {
           return '<div class="columna"><h2>Nominado ' + (i + 1) + '</h2><div class="aviso">' + (sug[i] && sug[i].id === id ? sug[i].motivo : 'Elegido por ti') + '</div><select data-nom="' + i + '" aria-label="Nominado ' + (i + 1) + '"><option value="">Sin elegir</option>' +
             cand.map(function (p) { return '<option value="' + p.id + '"' + (p.id === id ? ' selected' : '') + '>' + esc(p.nombre) + ' (' + esc(t.equipos[p.equipo].nombre) + ') · global ' + pct(m, p.id) + ' · semana ' + pct(ms, p.id) + '</option>'; }).join('') + '</select></div>';
@@ -603,23 +603,24 @@
     return '<div class="fila">' + ids.map(function (i) { return '<button class="principal" data-accion="' + accion + '" data-id="' + i + '" data-rama="' + rama + '">🏆 Gana ' + esc(persona(t, i).nombre) + '</button>'; }).join('') + '</div>';
   }
 
+  // La etapa individual se abre sola cuando quedan exactamente 4 hombres y 4 mujeres sin eliminar
+  function quedan(t, rama) { return t.participantes.filter(function (p) { return p.rama === rama && !p.eliminado; }); }
+  function etapaLista(t) { return quedan(t, 'H').length === 4 && quedan(t, 'M').length === 4; }
+  function faltaEtapa(t) { return 'Se abre cuando queden 4 hombres y 4 mujeres. Ahora quedan ' + quedan(t, 'H').length + ' hombres y ' + quedan(t, 'M').length + ' mujeres.'; }
+
   function pintarEtapa(id) {
     const t = datos.temporadas.find(function (x) { return x.id === id; });
     if (!t) return '<a class="atras" href="#/">← Inicio</a><div class="vacio">No encontré esa temporada.</div>';
     const atras = '<a class="atras" href="#/temporada/' + t.id + '">← ' + esc(t.nombre) + '</a>', e = t.etapa;
     const nom = function (i) { return esc(persona(t, i).nombre); };
     if (!e) {
-      const gente = t.participantes.filter(function (p) { return !p.eliminado; });
-      let listo = true;
+      if (!etapaLista(t)) return atras + '<h1>🛡️ ETAPA INDIVIDUAL</h1><div class="vacio">🔒 ' + faltaEtapa(t) + '</div>';
       const cols = ['H', 'M'].map(function (r) {
-        const l = gente.filter(function (p) { return p.rama === r; });
-        const eleg = l.filter(function (p) { return l.length === 4 || seleccion['et' + p.id]; });
-        if (eleg.length !== 4) listo = false;
-        return '<div class="columna"><h2>' + (r === 'H' ? 'Hombres' : 'Mujeres') + ' · ' + eleg.length + '/4</h2><div class="selector">' + l.map(function (p) {
-          return '<button class="ficha' + (eleg.indexOf(p) >= 0 ? ' sel' : '') + '" style="border-color:' + t.equipos[p.equipo].color + '" data-accion="xelegir" data-id="' + p.id + '">' + nom(p.id) + '</button>';
+        return '<div class="columna"><h2>' + (r === 'H' ? 'Hombres' : 'Mujeres') + '</h2><div class="selector">' + quedan(t, r).map(function (p) {
+          return '<span class="etiqueta" style="border:3px solid ' + t.equipos[p.equipo].color + '">' + nom(p.id) + '</span>';
         }).join('') + '</div></div>';
       }).join('');
-      return atras + '<h1>🛡️ ETAPA INDIVIDUAL</h1><div class="aviso">Elige 4 hombres y 4 mujeres.</div><div class="columnas">' + cols + '</div><div class="fila"><button class="principal" data-accion="xempezar"' + (listo ? '' : ' disabled') + '>▶ Empezar etapa individual</button></div>';
+      return atras + '<h1>🛡️ ETAPA INDIVIDUAL</h1><div class="aviso">Estos son los que siguen en competencia.</div><div class="columnas">' + cols + '</div><div class="fila"><button class="principal" data-accion="xempezar">▶ Empezar etapa individual</button></div>';
     }
     if (ramaSel !== 'H' && ramaSel !== 'M') ramaSel = 'H';
     const rama = ramaSel, pestanas = '<div class="fila">' + ['H', 'M'].map(function (r) { return '<button class="' + (r === rama ? 'activo' : '') + '" data-accion="iramas" data-valor="' + r + '">' + (r === 'H' ? '♂ Hombres' : '♀ Mujeres') + '</button>'; }).join('') + '</div>';
@@ -666,8 +667,7 @@
 
   function accionEtapa(t, accion, el) {
     const id = el.dataset.id, rama = el.dataset.rama;
-    if (accion === 'xelegir') { seleccion['et' + id] = !seleccion['et' + id]; return; }
-    if (accion === 'xempezar') { const ids = Array.from(document.querySelectorAll('.ficha.sel')).map(function (x) { return x.dataset.id; }); t.etapa = { semana: 1, ids: ids, fuera: {}, blind: [], elim: {}, historial: [], final: null, hist: [] }; seleccion = {}; return; }
+    if (accion === 'xempezar') { if (!etapaLista(t)) return; const ids = quedan(t, 'H').concat(quedan(t, 'M')).map(function (p) { return p.id; }); t.etapa = { semana: 1, ids: ids, fuera: {}, blind: [], elim: {}, historial: [], final: null, hist: [] }; seleccion = {}; return; }
     if (accion === 'xborrar') { if (confirm('¿Borrar toda la etapa individual y la gran final?')) delete t.etapa; return; }
     let e = t.etapa;
     if (accion === 'xdeshacer') { const h = e.hist; if (h.length) { t.etapa = JSON.parse(h.pop()); t.etapa.hist = h; } return; }
@@ -736,7 +736,8 @@
       let boton = '<span class="proximo">Próximamente</span>';
       const mi = modoDia(w, i, n), listo = mi && ramasDe(mi, w).every(function (r) { const s = estadoInd(w, i, r, false); return s && resultadoInd(t, mi, r, s); });
       const rutaEq = esRutaEq(w, i, n);
-      if (rutaEq) {
+      if (esTokenDia(t, w, i)) boton = '<a class="btn principal" href="#/temporada/' + t.id + '/competencias/' + i + '">🛡️ Cierre de tokens</a>';
+      else if (rutaEq) {
         const hechas = ['H', 'M'].map(function (r) { return juegoRuta(w, i, r, false); });
         const todo = hechas.every(function (x) { return x && x.ganador !== null; });
         boton = '<a class="btn principal" href="#/temporada/' + t.id + '/competencias/' + i + '">' + (todo ? '✔ Terminada' : hechas.some(Boolean) ? 'Continuar' : 'Jugar') + '</a>';
@@ -745,7 +746,7 @@
       else if (!z && JUGABLES.indexOf(clave) >= 0) boton = '<a class="btn principal" href="#/temporada/' + t.id + '/competencias/' + i + '">' + (j && j.ganador !== null ? '✔ Gana ' + esc(t.equipos[j.ganador].nombre) : j ? 'Continuar' : 'Jugar') + '</a>';
       return tarjetaDia(dia, e, e[2], boton, tipoEvento(clave, n, z));
     }).join('');
-    return atras + '<div class="aviso">Semana ' + n + ' en juego</div><div class="dias">' + dias + '</div>' +
+    return atras + '<div class="aviso">Semana ' + n + ' en juego</div>' + avisoTokens(t, w) + '<div class="dias">' + dias + '</div>' +
       '<div class="fila">' + (hayTercera(w) || (w.juegos && w.juegos.s3) ? '<a class="btn principal" href="#/temporada/' + t.id + '/competencias/s3">🔥 Tercera supervivencia</a>' : '') +
       '<a class="btn principal" href="#/temporada/' + t.id + '/competencias/elim">❤️ Domingo: nominados y eliminación</a></div>';
   }
@@ -800,6 +801,7 @@
     const atras = '<a class="atras" href="#/temporada/' + id + '/competencias">← Competencias</a>';
     if (w && dia === 's3') return pintarTercera(t, w, atras);
     if (w && dia === 'elim') return pintarElim(t, w, atras);
+    if (w && typeof dia === 'number' && esTokenDia(t, w, dia)) return pintarToken(t, w, dia, atras);
     if (w && esRutaEq(w, dia, t.semanas.indexOf(w) + 1)) return pintarRutaEq(t, w, dia, atras);
     if (w && modoDia(w, dia, t.semanas.indexOf(w) + 1)) return pintarIndividual(t, w, dia, atras);
     if (!w || JUGABLES.indexOf(w.eventos[dia]) < 0 || (dia === 0 && hayZona(w))) return atras + '<div class="vacio">Este juego no está disponible.</div>';
@@ -833,6 +835,86 @@
       '<div class="aviso">Gana el primer equipo en llegar a ' + MARCA_META + (ini[0] + ini[1] ? ' · empieza con 2 puntos ' + esc(c[ini[0] ? 0 : 1].nombre) + ' por la ventaja' : '') + '</div>' +
       accion + rondas +
       (j.rondas.length ? '<div class="fila"><button class="peligro" data-accion="reiniciarJuego" data-dia="' + dia + '">Borrar y empezar de nuevo</button></div>' : '');
+  }
+
+  // ----- blindaje por tokens: se cierra cuando faltan 4 eliminaciones para llegar a 4 y 4 -----
+  function semanaCierre(t) {
+    return (t.semanas || []).findIndex(function (w) {
+      const a = activos(t, w), h = a.filter(function (p) { return p.rama === 'H'; }).length;
+      return Math.max(0, h - 4) + Math.max(0, a.length - h - 4) <= 4;
+    });
+  }
+  // Quiénes aún pueden ganarlo: el líder y quien esté a 1 token (si hay varios líderes, solo ellos)
+  function aspirantes(t, rama) {
+    const c = semanaCierre(t);
+    const antes = resumenTemporada(Object.assign({}, t, { semanas: t.semanas.slice(0, c), etapa: null })).filas;
+    const l = activos(t, t.semanas[c]).filter(function (p) { return p.rama === rama; }).map(function (p) { return { id: p.id, tk: antes.find(function (a) { return a.p.id === p.id; }).tokens }; });
+    const max = Math.max.apply(null, l.map(function (x) { return x.tk; }));
+    const lideres = l.filter(function (x) { return x.tk === max; });
+    const jug = lideres.length > 1 ? lideres : l.filter(function (x) { return x.tk >= max - 1; });
+    return { max: max, lista: jug.sort(function (a, b) { return b.tk - a.tk; }) };
+  }
+  function juegoToken(t, rama) {
+    const w = t.semanas[semanaCierre(t)];
+    return w && Object.keys(w.juegos || {}).map(function (k) { return k.split('-')[1] === 'tk' + rama ? w.juegos[k] : null; }).find(Boolean);
+  }
+  function blindado(t, rama) {
+    const a = aspirantes(t, rama);
+    if (a.lista.length === 1) return a.lista[0].id;
+    const j = juegoToken(t, rama);
+    return j ? j.ganador : null;
+  }
+  // Blindados en la semana w (desde la semana de cierre en adelante)
+  function blindados(t, w) {
+    const c = semanaCierre(t);
+    return c < 0 || t.semanas.indexOf(w) < c ? [] : ['H', 'M'].map(function (r) { return blindado(t, r); }).filter(Boolean);
+  }
+  function esTokenDia(t, w, dia) { return t.semanas.indexOf(w) === semanaCierre(t) && w.eventos[dia] === 'ruta' && !(dia === 0 && hayZona(w)); }
+  function avisoTokens(t, w) {
+    const c = semanaCierre(t), n = t.semanas.indexOf(w);
+    if (c < 0 || n < c) return '';
+    const b = blindados(t, w);
+    if (b.length === 2) return '<div class="aviso">🛡️ Blindados por tokens: ' + b.map(function (i) { return esc(persona(t, i).nombre); }).join(' y ') + '</div>';
+    return '<div class="aviso">⚡ Conteo de tokens cerrado. Falta decidir el blindaje en la ruta de la semana ' + (c + 1) + (t.semanas[c].eventos.indexOf('ruta') < 0 ? ' (pon una Ruta en esa semana del Cronograma)' : '') + '.</div>';
+  }
+
+  function pintarToken(t, w, dia, atras) {
+    if (ramaSel !== 'H' && ramaSel !== 'M') ramaSel = 'H';
+    const rama = ramaSel, a = aspirantes(t, rama), nom = function (i) { return esc(persona(t, i).nombre); };
+    const cab = atras + '<h1>⚡ CIERRE DE TOKENS</h1><div class="fila">' + ['H', 'M'].map(function (r) { return '<button class="' + (r === rama ? 'activo' : '') + '" data-accion="iramas" data-valor="' + r + '">' + (r === 'H' ? '♂ Hombres' : '♀ Mujeres') + '</button>'; }).join('') + '</div>';
+    const tk = {}; a.lista.forEach(function (x) { tk[x.id] = x.tk; });
+    if (a.lista.length === 1) return cab + '<div class="victoria">🛡️ Token: ' + nom(a.lista[0].id) + ' queda blindado sin jugar (' + a.max + ' tokens)</div>';
+    if (!w.juegos) w.juegos = {};
+    const k = dia + '-tk' + rama;
+    if (!w.juegos[k]) { const vidas = {}; a.lista.forEach(function (x) { vidas[x.id] = 2; }); w.juegos[k] = { jug: a.lista.map(function (x) { return x.id; }), vidas: vidas, duel: [], pl: [], reg: [], rutaGana: null, final: null, ganador: null, hist: [] }; }
+    const j = w.juegos[k], vidas = j.final ? j.final.vidas : j.vidas, par = j.final ? j.final.ids : j.duel;
+    const sorteando = girando && girandoDia === 'tk';
+    const gana = '<div class="fila">' + par.map(function (i) { return '<button class="principal" data-accion="tkgana" data-dia="' + dia + '" data-id="' + i + '">🏆 Gana ' + nom(i) + '</button>'; }).join('') + '</div>';
+    const accion = j.ganador ? '<div class="victoria">🛡️ Token: ' + nom(j.ganador) + ' queda blindado</div>' :
+      sorteando ? '<div class="reel"><span id="reelA">?</span><b>vs</b><span id="reelB">?</span></div>' :
+      par.length ? '<div class="victoria" style="font-size:30px">' + (j.final ? 'FINAL a 5 vidas: ' : '') + nom(par[0]) + ' vs ' + nom(par[1]) + '</div>' + gana :
+      '<div class="fila"><button class="principal" data-accion="tksortear" data-dia="' + dia + '">🎰 Sortear duelo</button></div>';
+    return cab + '<div class="aviso">Solo juegan quienes pueden ganarlo · ruta a 2 vidas</div>' + accion +
+      '<div class="cartas">' + (j.final ? j.final.ids : j.jug).map(function (i) { return cartaEtapa(t, i, vidas[i], '<span>⚡ ' + (tk[i] + (j.rutaGana === i ? 1 : 0) + (j.ganador === i && j.final ? 1 : 0)) + ' tokens</span>'); }).join('') + '</div>' +
+      '<div class="fila">' + (j.hist.length && !sorteando ? '<button data-accion="tkdeshacer" data-dia="' + dia + '">↩ Deshacer</button>' : '') + '<button class="peligro" data-accion="tkreiniciar" data-dia="' + dia + '">Empezar de nuevo</button></div>';
+  }
+
+  function accionToken(t, w, accion, el) {
+    const k = el.dataset.dia + '-tk' + ramaSel, id = el.dataset.id;
+    let j = w.juegos[k];
+    if (accion === 'tkreiniciar') { if (confirm('¿Borrar este desempate?')) delete w.juegos[k]; return; }
+    if (accion === 'tkdeshacer') { const h = j.hist; if (h.length) { w.juegos[k] = JSON.parse(h.pop()); w.juegos[k].hist = h; } return; }
+    const copia = Object.assign({}, j); delete copia.hist; j.hist.push(JSON.stringify(copia));
+    const par = j.final ? j.final.ids : j.duel, pierde = par[0] === id ? par[1] : par[0], vidas = j.final ? j.final.vidas : j.vidas;
+    vidas[pierde]--; j.reg.push([id, pierde]);
+    if (j.final) { if (!vidas[pierde]) j.ganador = id; return; }
+    j.duel = [];
+    const vivos = j.jug.filter(function (i) { return j.vidas[i] > 0; });
+    if (vivos.length > 1) return;
+    const a = aspirantes(t, ramaSel), lider = a.lista.filter(function (x) { return x.tk === a.max; })[0].id;
+    j.rutaGana = vivos[0];
+    if (a.lista.find(function (x) { return x.id === vivos[0]; }).tk === a.max) j.ganador = vivos[0];
+    else { const v = {}; v[vivos[0]] = 5; v[lider] = 5; j.final = { ids: [vivos[0], lider], vidas: v }; }
   }
 
   // ----- estadísticas: salón general y tarjeta de atleta -----
@@ -875,6 +957,7 @@
       Object.keys(w.juegos || {}).forEach(function (k) {
         const j = w.juegos[k], partes = k.split('-'), dia = Number(partes[0]), rama = partes[1];
         if (j.champ) { if (rama === 'T') r[j.champ[0]] && r[j.champ[0]].trans++; else [['oro', j.champ[0]], ['plata', j.champ[1]], ['bronce', j.br]].forEach(function (x) { if (r[x[1]]) r[x[1]][x[0]]++; }); }
+        else if (/^tk/.test(rama)) { if (r[j.rutaGana]) r[j.rutaGana].tokens++; if (j.final && r[j.ganador]) r[j.ganador].tokens++; }
         else if (/^eq/.test(rama) && j.ganador !== null) {
           const suyos = {};
           j.rondas.forEach(function (x) { x.duelos.forEach(function (d) { if (d.ganador !== null) suyos[j.ganador === 0 ? d.a : d.b] = 1; }); });
@@ -1051,6 +1134,8 @@
     else if (accion[0] === 'x') { accionEtapa(temporadaActual(), accion, el); guardar(); }
     else if (accion === 'filtro') filtro[el.dataset.clave] = v;
     else if (accion === 'borrarTodo') { if (confirm('¿Borrar TODAS las temporadas?') && confirm('Última confirmación: solo se recuperan con un respaldo. ¿Borrar todo?')) { datos.temporadas = []; guardar(); } }
+    else if (accion === 'tksortear') { const d = el.dataset.dia; iniciarSorteo('tk', function (t) { sortearBlindaje(semanaHabilitada(t).juegos[d + '-tk' + ramaSel]); }, ramaSel); return; }
+    else if (accion.indexOf('tk') === 0) { const t = temporadaActual(); accionToken(t, semanaHabilitada(t), accion, el); guardar(); }
     else if (accion === 'iganar') ganarInd(Number(el.dataset.dia), el.dataset.rama, v);
     else if (accion === 'ireiniciar') { if (confirm('¿Borrar esta competencia y empezarla de nuevo?')) { delete semanaHabilitada(temporadaActual()).juegos[el.dataset.dia + '-' + el.dataset.rama]; guardar(); } }
     else if (accion === 'iramas') ramaSel = v;
