@@ -95,7 +95,7 @@
       '<div class="fila"><b>Sumar participante</b><input type="text" data-campo="nuevo" placeholder="Nombre" value="' + esc(borrador.nuevo) + '">' + ramas + equipos + '<button class="principal" data-accion="sumar">+ Agregar</button></div>' +
       (mensaje ? '<div class="aviso">' + esc(mensaje) + '</div>' : '') +
       '<div class="columnas">' + cols + '</div>' +
-      '<div class="fila"><a class="btn principal" href="#/temporada/' + t.id + '/cronograma">Cronograma</a></div><div class="fila"><a class="btn principal" href="#/temporada/' + t.id + '/competencias">Competencias</a></div><div class="fila proximo"><button disabled>Etapa individual</button><span>Próximamente</span></div>' +
+      '<div class="fila"><a class="btn principal" href="#/temporada/' + t.id + '/cronograma">Cronograma</a></div><div class="fila"><a class="btn principal" href="#/temporada/' + t.id + '/competencias">Competencias</a></div><div class="fila"><a class="btn principal" href="#/temporada/' + t.id + '/etapa">🛡️ Etapa individual y gran final</a></div>' +
       '<div class="fila"><button class="peligro" data-accion="borrarTemporada" data-id="' + t.id + '">Borrar esta temporada</button></div>';
   }
 
@@ -408,7 +408,7 @@
   }
 
   // ----- quién sigue en competencia, efectividad y medallas -----
-  function activos(t, w) { const n = t.semanas.indexOf(w) + 1; return t.participantes.filter(function (p) { return !p.eliminado || p.eliminado >= n; }); }
+  function activos(t, w) { const n = (t.semanas || []).indexOf(w) + 1; return t.participantes.filter(function (p) { return !p.eliminado || p.eliminado >= n; }); }
 
   // Victorias y carreras de cada quien (la eliminación no cuenta)
   function marcas(semanas) {
@@ -437,6 +437,8 @@
       });
       ((w.elim && w.elim.usos) || []).forEach(function (u) { if (u.tipo === 'oro') de(u.de).uo++; if (u.tipo === 'trans') de(u.de).ut++; });
     });
+    const et = t.etapa;
+    if (et) et.historial.concat([et]).forEach(function (s) { Object.values(s.elim).forEach(function (d) { d.usos.forEach(function (u) { if (u.tipo === 'oro') de(u.de).uo++; else de(u.de).ut++; }); }); });
     Object.keys(x).forEach(function (id) { const q = x[id]; q.oro = q.o + Math.floor((q.p + Math.floor(q.b / 2)) / 3) - q.uo; q.trans = q.tr - q.ut; });
     return x;
   }
@@ -566,6 +568,134 @@
     const par = ORDEN_ELIM[e.turno % 3].map(function (i) { return w.nominados[i]; }), pierde = par[0] === id ? par[1] : par[0];
     e.vidas[pierde]--; e.reg.push([id, pierde]); e.turno++;
     if (e.vidas[pierde] === 0) { e.fuera = pierde; persona(t, pierde).eliminado = t.semanas.indexOf(w) + 1; }
+  }
+
+  // ----- etapa individual y gran final -----
+  const NOMBRE_RAMA = { X: 'mixto', H: 'hombres', M: 'mujeres' };
+  function vivos(t, e, rama) { return e.ids.filter(function (i) { return !e.fuera[i] && (rama === 'X' || persona(t, i).rama === rama); }); }
+  function escudos(e, id) { return e.blind.filter(function (b) { return b.gana === id || (b.gana && b.gana.indexOf(id) >= 0); }).length; }
+  function libres(t, e, rama) { return vivos(t, e, rama).filter(function (i) { return escudos(e, i) < 2; }); }
+  // lugares de blindado que faltan: 2 si son 4 en la rama, 1 si son 3
+  function lugares(t, e, rama) { const n = vivos(t, e, rama).length; return (n === 4 ? 2 : 1) - (n - libres(t, e, rama).length); }
+  function blindajeAbierto(e) { return e.blind.find(function (b) { return !b.gana; }); }
+
+  function nuevoBlindaje(t, e, rama) {
+    const jug = rama === 'X' ? vivos(t, e, 'X').filter(function (i) { return escudos(e, i) < 2; }) : libres(t, e, rama);
+    const max = vivos(t, e, rama === 'X' ? 'H' : rama).length === 3 ? 4 : 3;
+    const vidas = {}; jug.forEach(function (i) { vidas[i] = max; });
+    e.blind.push({ rama: rama, jug: jug, vidas: vidas, meta: rama !== 'X' && lugares(t, e, rama) === 2 ? 2 : 1, duel: [], pl: [], reg: [], gana: null });
+  }
+
+  function sortearBlindaje(b) {
+    const v = b.jug.filter(function (i) { return b.vidas[i] > 0; }), todos = [];
+    v.forEach(function (a, x) { v.slice(x + 1).forEach(function (c) { todos.push([a, c].sort()); }); });
+    const veces = function (p) { return b.pl.filter(function (k) { return k === p.join('|'); }).length; };
+    const min = Math.min.apply(null, todos.map(veces)), mejores = todos.filter(function (p) { return veces(p) === min; });
+    b.duel = mejores[Math.floor(Math.random() * mejores.length)]; b.pl.push(b.duel.join('|'));
+  }
+
+  function cartaEtapa(t, id, vidas, pie) {
+    const p = persona(t, id);
+    return '<div class="carta" style="border-color:' + t.equipos[p.equipo].color + '"><b>' + marca(p.rama) + esc(p.nombre) + '</b><span class="vidas">' + '♥ '.repeat(vidas) + '</span>' + pie + '</div>';
+  }
+  function botonesGana(t, accion, ids, rama) {
+    return '<div class="fila">' + ids.map(function (i) { return '<button class="principal" data-accion="' + accion + '" data-id="' + i + '" data-rama="' + rama + '">🏆 Gana ' + esc(persona(t, i).nombre) + '</button>'; }).join('') + '</div>';
+  }
+
+  function pintarEtapa(id) {
+    const t = datos.temporadas.find(function (x) { return x.id === id; });
+    if (!t) return '<a class="atras" href="#/">← Inicio</a><div class="vacio">No encontré esa temporada.</div>';
+    const atras = '<a class="atras" href="#/temporada/' + t.id + '">← ' + esc(t.nombre) + '</a>', e = t.etapa;
+    const nom = function (i) { return esc(persona(t, i).nombre); };
+    if (!e) {
+      const gente = t.participantes.filter(function (p) { return !p.eliminado; });
+      let listo = true;
+      const cols = ['H', 'M'].map(function (r) {
+        const l = gente.filter(function (p) { return p.rama === r; });
+        const eleg = l.filter(function (p) { return l.length === 4 || seleccion['et' + p.id]; });
+        if (eleg.length !== 4) listo = false;
+        return '<div class="columna"><h2>' + (r === 'H' ? 'Hombres' : 'Mujeres') + ' · ' + eleg.length + '/4</h2><div class="selector">' + l.map(function (p) {
+          return '<button class="ficha' + (eleg.indexOf(p) >= 0 ? ' sel' : '') + '" style="border-color:' + t.equipos[p.equipo].color + '" data-accion="xelegir" data-id="' + p.id + '">' + nom(p.id) + '</button>';
+        }).join('') + '</div></div>';
+      }).join('');
+      return atras + '<h1>🛡️ ETAPA INDIVIDUAL</h1><div class="aviso">Elige 4 hombres y 4 mujeres.</div><div class="columnas">' + cols + '</div><div class="fila"><button class="principal" data-accion="xempezar"' + (listo ? '' : ' disabled') + '>▶ Empezar etapa individual</button></div>';
+    }
+    if (ramaSel !== 'H' && ramaSel !== 'M') ramaSel = 'H';
+    const rama = ramaSel, pestanas = '<div class="fila">' + ['H', 'M'].map(function (r) { return '<button class="' + (r === rama ? 'activo' : '') + '" data-accion="iramas" data-valor="' + r + '">' + (r === 'H' ? '♂ Hombres' : '♀ Mujeres') + '</button>'; }).join('') + '</div>';
+    const pie = '<div class="fila">' + (e.hist.length ? '<button data-accion="xdeshacer">↩ Deshacer</button>' : '') + '<button class="peligro" data-accion="xborrar">Borrar etapa individual</button></div>';
+    const puestos = Object.keys(e.fuera).map(function (i) { return e.fuera[i] + '.º ' + nom(i); });
+    const resumen = puestos.length ? '<div class="aviso">Ya fuera: ' + puestos.join(' · ') + '</div>' : '';
+    const sorteando = girando && girandoDia === 'etapa', reel = '<div class="reel"><span id="reelA">?</span><b>vs</b><span id="reelB">?</span></div>';
+
+    // ¿gran final?
+    if (e.final) {
+      const f = e.final[rama], l = vivos(t, e, rama), c = f.circuitos[f.circuitos.length - 1];
+      const ganados = function (i) { return f.circuitos.filter(function (x) { return x.gana === i; }).length; };
+      const abierto = c && !c.gana;
+      return atras + '<h1>🏆 GRAN FINAL</h1>' + pestanas + resumen + '<div class="marcador"><span>' + nom(l[0]) + '</span><b>' + ganados(l[0]) + '</b><i>-</i><b>' + ganados(l[1]) + '</b><span>' + nom(l[1]) + '</span></div>' +
+        (f.gana ? '<div class="victoria">🏆 ' + (rama === 'H' ? 'CAMPEÓN' : 'CAMPEONA') + ': ' + nom(f.gana) + '</div>' :
+          '<div class="aviso">Gana quien se lleve primero 3 circuitos, cada uno a 5 vidas.</div>' + (abierto ?
+            '<div class="cartas">' + l.map(function (i) { return cartaEtapa(t, i, c.vidas[i], ''); }).join('') + '</div>' + botonesGana(t, 'xfinal', l, rama) :
+            '<div class="fila"><button class="principal" data-accion="xcircuito" data-rama="' + rama + '">▶ Circuito ' + (f.circuitos.length + 1) + '</button></div>')) + pie;
+    }
+
+    const titulo = atras + '<h1>🛡️ ETAPA INDIVIDUAL</h1><div class="aviso">Semana ' + (e.semana === 1 ? 'A' : 'B') + ' · ' + (e.semana === 1 ? 'quedan 4 por rama' : 'quedan 3 por rama') + '</div>';
+    const b = blindajeAbierto(e);
+    if (b) {
+      const v = b.jug.filter(function (i) { return b.vidas[i] > 0; });
+      return titulo + '<h2 class="aviso">Blindaje ' + NOMBRE_RAMA[b.rama] + ' · se juega hasta que ' + (b.meta === 2 ? 'queden 2' : 'quede 1') + '</h2>' +
+        (sorteando ? reel : b.duel.length ? '<div class="victoria" style="font-size:30px">' + nom(b.duel[0]) + ' vs ' + nom(b.duel[1]) + '</div>' + botonesGana(t, 'xblind', b.duel, b.rama) : '<div class="fila"><button class="principal" data-accion="xsortear">🎰 Sortear duelo</button></div>') +
+        '<div class="cartas">' + b.jug.map(function (i) { return cartaEtapa(t, i, b.vidas[i], '<span>' + (b.vidas[i] ? '🛡️ ' + escudos(e, i) : '✖ Fuera del blindaje') + '</span>'); }).join('') + '</div>' + (v.length ? '' : '') + pie;
+    }
+    if (!e.blind.length) return titulo + '<div class="fila"><button class="principal" data-accion="xnuevo" data-rama="X">▶ Primer blindaje (mixto)</button></div>' + resumen + pie;
+
+    const l = vivos(t, e, rama), d = e.elim[rama];
+    let cuerpo;
+    if (d && d.fuera) cuerpo = '<div class="victoria">' + nom(d.fuera) + ' queda en ' + e.fuera[d.fuera] + '.º lugar</div>';
+    else if (lugares(t, e, rama) > 0) cuerpo = '<div class="cartas">' + l.map(function (i) { return cartaEtapa(t, i, 0, '<span>' + (escudos(e, i) >= 2 ? '✔ Blindado' : '🛡️ ' + escudos(e, i)) + '</span>'); }).join('') + '</div><div class="fila"><button class="principal" data-accion="xnuevo" data-rama="' + rama + '">▶ Nuevo blindaje de ' + NOMBRE_RAMA[rama] + '</button></div>';
+    else if (!d) cuerpo = '<div class="aviso">Sin blindaje: ' + libres(t, e, rama).map(nom).join(' y ') + '</div><div class="fila"><button class="principal" data-accion="xduelo" data-rama="' + rama + '">❤️ Duelo de eliminación (7 vidas)</button></div>';
+    else {
+      const pr = premios(t);
+      cuerpo = '<div class="cartas">' + d.jug.map(function (i) { return cartaEtapa(t, i, d.vidas[i], d.vidas[i] !== 1 ? '' : (pr[i] && pr[i].oro > 0 ? '<button class="dorado" data-accion="xoro" data-tipo="oro" data-de="' + i + '" data-id="' + i + '" data-rama="' + rama + '">🏅 Usar oro</button>' : '') +
+        Object.keys(pr).filter(function (o) { return pr[o].trans > 0; }).map(function (o) { return '<button class="dorado" data-accion="xoro" data-tipo="trans" data-de="' + o + '" data-id="' + i + '" data-rama="' + rama + '">🌟 Transferible de ' + nom(o) + '</button>'; }).join('')); }).join('') + '</div>' + botonesGana(t, 'xelim', d.jug, rama);
+    }
+    const lista = ['H', 'M'].every(function (r) { return e.elim[r] && e.elim[r].fuera; });
+    return titulo + pestanas + cuerpo + resumen + (lista ? '<div class="fila"><button class="principal verde-fondo" data-accion="xsiguiente">' + (e.semana === 1 ? 'Siguiente semana ▶' : 'Ir a la gran final ▶') + '</button></div>' : '') + pie;
+  }
+
+  function accionEtapa(t, accion, el) {
+    const id = el.dataset.id, rama = el.dataset.rama;
+    if (accion === 'xelegir') { seleccion['et' + id] = !seleccion['et' + id]; return; }
+    if (accion === 'xempezar') { const ids = Array.from(document.querySelectorAll('.ficha.sel')).map(function (x) { return x.dataset.id; }); t.etapa = { semana: 1, ids: ids, fuera: {}, blind: [], elim: {}, historial: [], final: null, hist: [] }; seleccion = {}; return; }
+    if (accion === 'xborrar') { if (confirm('¿Borrar toda la etapa individual y la gran final?')) delete t.etapa; return; }
+    let e = t.etapa;
+    if (accion === 'xdeshacer') { const h = e.hist; if (h.length) { t.etapa = JSON.parse(h.pop()); t.etapa.hist = h; } return; }
+    const copia = Object.assign({}, e); delete copia.hist; e.hist.push(JSON.stringify(copia)); if (e.hist.length > 10) e.hist.shift();
+    if (accion === 'xnuevo') nuevoBlindaje(t, e, rama);
+    else if (accion === 'xblind') {
+      const b = blindajeAbierto(e), pierde = b.duel[0] === id ? b.duel[1] : b.duel[0];
+      b.vidas[pierde]--; b.reg.push([id, pierde]); b.duel = [];
+      const v = b.jug.filter(function (i) { return b.vidas[i] > 0; });
+      if (v.length <= b.meta) b.gana = v;
+    }
+    else if (accion === 'xduelo') { const j = libres(t, e, rama), vidas = {}; j.forEach(function (i) { vidas[i] = 7; }); e.elim[rama] = { jug: j, vidas: vidas, reg: [], usos: [], fuera: null }; }
+    else if (accion === 'xoro') { const d = e.elim[rama]; d.vidas[id]++; d.usos.push({ tipo: el.dataset.tipo, de: el.dataset.de, para: id }); }
+    else if (accion === 'xelim') {
+      const d = e.elim[rama], pierde = d.jug[0] === id ? d.jug[1] : d.jug[0];
+      d.vidas[pierde]--; d.reg.push([id, pierde]);
+      if (!d.vidas[pierde]) { d.fuera = pierde; e.fuera[pierde] = vivos(t, e, rama).length; }
+    }
+    else if (accion === 'xsiguiente') {
+      e.historial.push({ blind: e.blind, elim: e.elim }); e.blind = []; e.elim = {};
+      if (e.semana === 2) e.final = { H: { circuitos: [], gana: null }, M: { circuitos: [], gana: null } };
+      e.semana++;
+    }
+    else if (accion === 'xcircuito') { const vidas = {}; vivos(t, e, rama).forEach(function (i) { vidas[i] = 5; }); e.final[rama].circuitos.push({ vidas: vidas, reg: [], gana: null }); }
+    else if (accion === 'xfinal') {
+      const f = e.final[rama], c = f.circuitos[f.circuitos.length - 1], l = vivos(t, e, rama), pierde = l[0] === id ? l[1] : l[0];
+      c.vidas[pierde]--; c.reg.push([id, pierde]);
+      if (!c.vidas[pierde]) { c.gana = id; if (f.circuitos.filter(function (x) { return x.gana === id; }).length === 3) f.gana = id; }
+    }
   }
 
   function pintarIndividual(t, w, dia, atras) {
@@ -709,6 +839,7 @@
     const ruta = location.hash.replace(/^#\/?/, '').split('/');
     if (ruta[0] === 'nueva') { if (!borrador || borrador.tipo) borrador = nuevoBorrador(); app.innerHTML = pintarNueva(); }
     else if (ruta[0] === 'temporada' && ruta[2] === 'cronograma') { app.innerHTML = pintarCrono(ruta[1]); }
+    else if (ruta[0] === 'temporada' && ruta[2] === 'etapa') { app.innerHTML = pintarEtapa(ruta[1]); }
     else if (ruta[0] === 'temporada' && ruta[2] === 'competencias') { app.innerHTML = ruta[3] !== undefined ? pintarDuelo(ruta[1], /^\d$/.test(ruta[3]) ? Number(ruta[3]) : ruta[3]) : pintarCompetencias(ruta[1]); }
     else if (ruta[0] === 'temporada') { if (!borrador || !borrador.tipo) borrador = { tipo: 'sumar', nuevo: '', rama: 'H', equipo: 0 }; app.innerHTML = pintarTemporada(ruta[1]); }
     else { app.innerHTML = pintarInicio(); }
@@ -781,6 +912,8 @@
       if (d.ganador !== null || j.ganador === null) { d.ganador = d.ganador === Number(v) ? null : Number(v); const p = puntos(j, [0, 0]); j.ganador = p[0] >= MARCA_META ? 0 : p[1] >= MARCA_META ? 1 : null; guardar(); }
     }
     else if (accion === 's3reiniciar') { if (confirm('¿Borrar la tercera supervivencia?')) { delete semanaHabilitada(temporadaActual()).juegos.s3; guardar(); } }
+    else if (accion === 'xsortear') { iniciarSorteo('etapa', function (t) { sortearBlindaje(blindajeAbierto(t.etapa)); }); return; }
+    else if (accion[0] === 'x') { accionEtapa(temporadaActual(), accion, el); guardar(); }
     else if (accion === 'iganar') ganarInd(Number(el.dataset.dia), el.dataset.rama, v);
     else if (accion === 'ireiniciar') { if (confirm('¿Borrar esta competencia y empezarla de nuevo?')) { delete semanaHabilitada(temporadaActual()).juegos[el.dataset.dia + '-' + el.dataset.rama]; guardar(); } }
     else if (accion === 'iramas') ramaSel = v;
