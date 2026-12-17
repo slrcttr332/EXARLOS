@@ -99,11 +99,17 @@
         linea('🌟 Transferibles: ' + (pr[p.id] ? Math.max(pr[p.id].trans, 0) : 0)) + linea('🏆 Récords: ' + a.rec) +
         '<a class="atras" href="#/atleta/' + t.id + '/' + p.id + '">Ver ficha →</a></div>';
     };
+    // activos primero; después por % y, si empatan, por victorias y nombre
+    const porEfectividad = function (x, y) {
+      const a = res[x.id], b = res[y.id];
+      const sale = function (p) { return p.eliminado || (et && et.fuera[p.id]) ? 1 : 0; };
+      return sale(x) - sale(y) || (b.n ? b.v / b.n : -1) - (a.n ? a.v / a.n : -1) || b.v - a.v || x.nombre.localeCompare(y.nombre);
+    };
     const cols = t.equipos.map(function (e, i) {
       const gente = t.participantes.filter(function (p) { return p.equipo === i; });
       const enJuego = gente.filter(function (p) { return !p.eliminado && !(et && et.fuera[p.id]); }).length;
       return '<div class="columna" style="border-color:' + e.color + '"><h2 style="color:' + e.color + '">' + (i ? '🛡️' : '🔥') + ' Equipo ' + esc(e.nombre) + ' · ' + enJuego + ' de ' + gente.length + ' activos</h2>' +
-        ['H', 'M'].map(function (r) { return '<b>' + GRUPO[r] + '</b><div class="atletas">' + gente.filter(function (p) { return p.rama === r; }).map(tarjeta).join('') + '</div>'; }).join('') + '</div>';
+        ['H', 'M'].map(function (r) { return '<b>' + GRUPO[r] + '</b><div class="atletas">' + gente.filter(function (p) { return p.rama === r; }).sort(porEfectividad).map(tarjeta).join('') + '</div>'; }).join('') + '</div>';
     }).join('');
     const ramas = [['H', 'Hombre'], ['M', 'Mujer']].map(function (r) { return '<button class="' + (borrador && borrador.rama === r[0] ? 'activo' : '') + '" data-accion="rama" data-valor="' + r[0] + '">' + r[1] + '</button>'; }).join('');
     const equipos = t.equipos.map(function (e, i) { return '<button style="border-color:' + e.color + ';' + (borrador && borrador.equipo === i ? 'background:' + e.color : '') + '" data-accion="equipoNuevo" data-valor="' + i + '">' + esc(e.nombre) + '</button>'; }).join('');
@@ -457,7 +463,7 @@
     });
     const et = t.etapa;
     if (et) et.historial.concat([et]).forEach(function (s) { Object.values(s.elim).forEach(function (d) { d.usos.forEach(function (u) { if (u.tipo === 'oro') de(u.de).uo++; else de(u.de).ut++; }); }); });
-    Object.keys(x).forEach(function (id) { const q = x[id]; q.oro = q.o + Math.floor((q.p + Math.floor(q.b / 2)) / 3) - q.uo; q.trans = q.tr - q.ut; });
+    Object.keys(x).forEach(function (id) { const q = x[id]; const platas = q.p + Math.floor(q.b / 2); q.bronce = q.b % 2; q.plata = platas % 3; q.oro = Math.max(q.o + Math.floor(platas / 3) - q.uo, 0); q.trans = q.tr - q.ut; });
     return x;
   }
 
@@ -1024,6 +1030,7 @@
     Object.values(r).forEach(function (a) {
       a.golden = (t.semanas || []).filter(function (w) { return w.golden === a.p.id; }).length;
       a.tr = pr[a.p.id] ? Math.max(pr[a.p.id].trans, 0) : 0;
+      if (pr[a.p.id]) { a.oro = pr[a.p.id].oro; a.plata = pr[a.p.id].plata; a.bronce = pr[a.p.id].bronce; }
       const lugar = t.etapa && t.etapa.fuera[a.p.id];
       a.estado = a.p.eliminado ? '💔 Semana ' + a.p.eliminado : lugar ? lugar + '.º lugar' : t.etapa && t.etapa.final && t.etapa.final[a.p.rama].gana === a.p.id ? '🏆 Campeón' : '✅ Activo';
     });
