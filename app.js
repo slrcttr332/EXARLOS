@@ -37,7 +37,7 @@
         '<span>Equipos ' + esc(t.equipos[0].nombre) + ' y ' + esc(t.equipos[1].nombre) + '</span></a>';
     }).join('');
     return '<h1>EXARLOS</h1>' +
-      '<div class="fila"><a class="btn principal" href="#/nueva">+ Nueva temporada</a><a class="btn principal" href="#/general">🏅 Salón general</a>' +
+      '<div class="fila"><a class="btn principal" href="#/nueva">+ Nueva temporada</a><a class="btn principal" href="#/general">🏅 Salón general</a><a class="btn principal" href="#/fama">🏛️ Salón de la fama</a><a class="btn principal" href="#/cara">⚔️ Cara a cara</a>' +
       '<button data-accion="respaldo">⬇ Descargar respaldo</button>' +
       '<label class="btn">⬆ Cargar respaldo<input type="file" accept=".json" data-accion="cargar" hidden></label></div>' +
       (mensaje ? '<div class="aviso">' + esc(mensaje) + '</div>' : '') +
@@ -117,7 +117,7 @@
       '<div class="fila"><b>Sumar participante</b><input type="text" data-campo="nuevo" placeholder="Nombre" value="' + esc(borrador.nuevo) + '">' + ramas + equipos + '<button class="principal" data-accion="sumar">+ Agregar</button></div>' +
       (mensaje ? '<div class="aviso">' + esc(mensaje) + '</div>' : '') +
       '<div class="equipos">' + cols + '</div>' +
-      '<div class="menu">' + [['cronograma', '🗓️ Cronograma'], ['competencias', '⚔️ Competencias'], ['resumen', '📋 Resúmenes']].map(function (x) { return '<a class="btn principal" href="#/temporada/' + t.id + '/' + x[0] + '">' + x[1] + '</a>'; }).join('') +
+      '<div class="menu">' + [['cronograma', '🗓️ Cronograma'], ['competencias', '⚔️ Competencias'], ['resumen', '📋 Resúmenes'], ['cementerio', '🪦 Cementerio']].map(function (x) { return '<a class="btn principal" href="#/temporada/' + t.id + '/' + x[0] + '">' + x[1] + '</a>'; }).join('') +
       (t.etapa || etapaLista(t) ? '<a class="btn principal" href="#/temporada/' + t.id + '/etapa">🛡️ Etapa individual</a>' : '<button class="principal" disabled>🔒 Etapa individual</button>') + '</div>' +
       (t.etapa || etapaLista(t) ? '' : '<div class="aviso">' + faltaEtapa(t) + '</div>') +
       '<div class="fila"><button class="peligro" data-accion="borrarTemporada" data-id="' + t.id + '">Borrar esta temporada</button></div>';
@@ -190,7 +190,7 @@
       '<span class="golden-nombre">' + (elegido ? esc(elegido.nombre) : 'Sin elegir') + '</span>' +
       '<span class="golden-nota">Inmune toda la semana, le toque o no riesgo en su equipo.</span></div>' +
       '<button class="dorado" data-accion="abrirGolden">' + (pickerAbierto ? 'Cerrar' : elegido ? 'Cambiar' : 'Elegir Golden One') + '</button>' +
-      (elegido ? '<button class="peligro" data-accion="golden" data-valor="">Quitar</button>' : '') + '</div>' +
+      (elegido ? '<button class="peligro" data-accion="golden" data-valor="">Quitar</button>' : '') + '</div>' + sugerenciaGolden(t, n, w.golden) +
       (pickerAbierto ? '<div class="selector">' + gente.map(function (p) {
         return '<button class="ficha ' + (p.id === w.golden ? 'sel' : '') + '" style="border-color:' + t.equipos[p.equipo].color + '" data-accion="golden" data-valor="' + p.id + '">' + marca(p.rama) + esc(p.nombre) + '</button>';
       }).join('') + '</div>' : '');
@@ -1165,7 +1165,7 @@
       });
       const texto = function (l) { return l.length ? l.map(function (i) { return nom(i) + ' ' + pct(m, i); }).join(', ') : 'sin duelos'; };
       const todos = mejores.H.concat(mejores.M), top = Math.max.apply(null, todos.map(function (i) { return efec(m, i); }));
-      const golden = todos.filter(function (i) { return efec(m, i) === top; });
+      const golden = w && x.cerrada ? goldenDe(t, n).map(function (g) { return g.id; }) : [];
       cabeza = '<div class="ronda">' + (w ? '<span>❌ Eliminado: ' + (x.cerrada ? nom(w.elim.fuera) : 'pendiente') + '</span>' : '') +
         '<h2>🏆 Récord de la semana</h2>' + (x.cerrada ? '<span>🏃‍♂️ ' + texto(mejores.H) + '</span><span>🏃‍♀️ ' + texto(mejores.M) + '</span>' : pendiente) +
         (w ? '<h2 class="amarillo-txt">👑 Golden One para la semana ' + (n + 2) + '</h2>' + (x.cerrada ? '<span>' + (golden.length ? golden.map(nom).join(', ') + (golden.length > 1 ? ' (empate: elige en el Cronograma)' : '') : 'sin duelos') + '</span>' : pendiente) : '') + '</div>';
@@ -1177,9 +1177,82 @@
       '<details class="ronda"><summary>Todos los duelos, día por día</summary>' + Object.keys(dias).map(function (d) { return '<h2>' + d + '</h2>' + dias[d].map(function (p) { return '<div>' + nom(p[0]) + ' venció a ' + nom(p[1]) + '</div>'; }).join(''); }).join('') + '</details>';
   }
 
+  // ----- cementerio, salón de la fama, cara a cara y Golden One sugerido -----
+  function fichaDe(t, id) { return resumenTemporada(t).filas.find(function (a) { return a.p.id === id; }); }
+
+  function pintarCementerio(id) {
+    const t = datos.temporadas.find(function (x) { return x.id === id; });
+    if (!t) return '<a class="atras" href="#/">← Inicio</a><div class="vacio">No encontré esa temporada.</div>';
+    const et = t.etapa, res = resumenTemporada(t).filas;
+    // primero los que salieron por semana; después los de la etapa individual (4.º antes que 3.º)
+    const orden = function (a) { return a.p.eliminado ? a.p.eliminado : 1000 - et.fuera[a.p.id]; };
+    const idos = res.filter(function (a) { return a.p.eliminado || (et && et.fuera[a.p.id]); }).sort(function (a, b) { return orden(a) - orden(b); });
+    return '<a class="atras" href="#/temporada/' + t.id + '">← ' + esc(t.nombre) + '</a><h1>🕯️ CEMENTERIO 🕯️</h1><div class="aviso">' + esc(t.nombre) + '</div>' +
+      (idos.length ? '<div class="cementerio">' + idos.map(function (a) {
+        const c = t.equipos[a.p.equipo].color;
+        return '<a class="lapida" style="border-color:' + c + '" href="#/atleta/' + t.id + '/' + a.p.id + '"><span class="piedra">🪦</span><b>' + esc(a.p.nombre) + '</b><span>' + (a.p.eliminado ? 'Semana ' + a.p.eliminado : et.fuera[a.p.id] + '.º lugar') + '</span><span>📈 ' + porc(a.v, a.n) + '</span></a>';
+      }).join('') + '</div>' : '<div class="vacio">Aquí todavía no descansa nadie.</div>');
+  }
+
+  function pintarFama() {
+    const tarjetas = datos.temporadas.map(function (t) {
+      const f = t.etapa && t.etapa.final;
+      return '<div class="ronda"><h2>' + esc(t.nombre) + '</h2><div class="columnas">' + ['H', 'M'].map(function (r) {
+        const id = f && f[r].gana, a = id && fichaDe(t, id);
+        const titulo = r === 'H' ? 'CAMPEÓN' : 'CAMPEONA';
+        if (!a) return '<div class="campeon vacante"><span class="corona">❔</span><b>' + titulo + '</b><span>Por coronar</span></div>';
+        return '<a class="campeon" href="#/atleta/' + t.id + '/' + id + '"><span class="corona">🏆</span><b>' + titulo + '</b>' + avatar(t, a.p, true) + '<strong>' + esc(a.p.nombre) + '</strong>' +
+          '<span>📈 ' + porc(a.v, a.n) + '</span><span>🥇' + a.oro + ' 🥈' + a.plata + ' 🥉' + a.bronce + '</span><span>⚡ Tokens: ' + a.tokens + '</span><span>🏆 Récords: ' + a.rec + '</span></a>';
+      }).join('') + '</div></div>';
+    }).join('');
+    return '<a class="atras" href="#/">← Inicio</a><h1>🏛️ SALÓN DE LA FAMA</h1>' + (tarjetas || '<div class="vacio">Todavía no hay temporadas.</div>');
+  }
+
+  const cara = { t: '', a: '', b: '' };
+  function pintarCara() {
+    const atras = '<a class="atras" href="#/">← Inicio</a><h1>⚔️ CARA A CARA</h1>';
+    const t = datos.temporadas.find(function (x) { return x.id === cara.t; }) || datos.temporadas[datos.temporadas.length - 1];
+    if (!t) return atras + '<div class="vacio">Todavía no hay temporadas.</div>';
+    cara.t = t.id;
+    const res = resumenTemporada(t).filas;
+    const A = res.find(function (x) { return x.p.id === cara.a; }), B = res.find(function (x) { return x.p.id === cara.b; });
+    const elegir = function (k) {
+      return '<select data-cara="' + k + '" aria-label="Atleta ' + (k === 'a' ? '1' : '2') + '"><option value="">Elige un atleta</option>' + res.filter(function (x) { return x.p.id !== cara[k === 'a' ? 'b' : 'a']; }).map(function (x) {
+        return '<option value="' + x.p.id + '"' + (cara[k] === x.p.id ? ' selected' : '') + '>' + esc(x.p.nombre) + ' (' + esc(t.equipos[x.p.equipo].nombre) + ')</option>';
+      }).join('') + '</select>';
+    };
+    const temps = datos.temporadas.length > 1 ? '<div class="fila">' + datos.temporadas.map(function (x) { return '<button class="' + (x.id === t.id ? 'activo' : '') + '" data-accion="caratemp" data-valor="' + x.id + '">' + esc(x.nombre) + '</button>'; }).join('') + '</div>' : '';
+    let cuerpo = '<div class="vacio">Elige dos atletas para compararlos.</div>';
+    if (A && B) {
+      let ga = 0, gb = 0, ea = 0, eb = 0;
+      periodos(t).forEach(function (x) { Object.values(x.juegos).forEach(function (j) { duelosDe(j).forEach(function (d) { if (d[0] === A.p.id && d[1] === B.p.id) ga++; if (d[0] === B.p.id && d[1] === A.p.id) gb++; }); }); });
+      (t.semanas || []).forEach(function (w) { ((w.elim && w.elim.reg) || []).forEach(function (d) { if (d[0] === A.p.id && d[1] === B.p.id) ea++; if (d[0] === B.p.id && d[1] === A.p.id) eb++; }); });
+      const fila = function (x, titulo, y) { return '<tr><td>' + x + '</td><th>' + titulo + '</th><td>' + y + '</td></tr>'; };
+      const lado = function (x) { return '<div class="campeon">' + avatar(t, x.p, true) + '<strong>' + esc(x.p.nombre) + '</strong></div>'; };
+      cuerpo = '<div class="columnas">' + lado(A) + lado(B) + '</div><div class="marcador"><b>' + ga + '</b><i>-</i><b>' + gb + '</b></div>' +
+        '<div class="aviso">' + (ga + gb === 0 ? 'Todavía no se han enfrentado.' : ga === gb ? 'Van empatados.' : 'Domina ' + esc((ga > gb ? A : B).p.nombre)) + '</div>' +
+        '<div class="ancho"><table>' + fila(porc(A.v, A.n), '📈 Efectividad', porc(B.v, B.n)) + fila(A.v, '✅ Victorias', B.v) + fila(A.rec, '🏆 Récords', B.rec) + fila(A.oro, '🥇 Oros', B.oro) + fila(A.tokens, '⚡ Tokens', B.tokens) + fila(ea, '💔 En eliminación (aparte)', eb) + '</table></div>';
+    }
+    return atras + temps + '<div class="columnas">' + elegir('a') + elegir('b') + '</div>' + cuerpo;
+  }
+
+  // Mejor % de una semana entre quienes siguen en competencia (el que salió esa semana no cuenta)
+  function goldenDe(t, i) {
+    const m = marcas([t.semanas[i]]);
+    const ids = Object.keys(m).filter(function (k) { const p = persona(t, k); return !p.eliminado || p.eliminado > i + 1; });
+    const max = Math.max.apply(null, ids.map(function (k) { return efec(m, k); }));
+    return ids.filter(function (k) { return efec(m, k) === max; }).map(function (k) { return { id: k, pct: pct(m, k) }; });
+  }
+  function sugerenciaGolden(t, n, actual) {
+    const previa = t.semanas[n - 2];
+    if (!(previa.elim && previa.elim.fuera)) return '<div class="aviso">✨ La sugerencia de Golden One aparece cuando la semana ' + (n - 1) + ' ya tenga eliminado.</div>';
+    const l = goldenDe(t, n - 2).filter(function (x) { return x.id !== actual; });
+    return l.length ? '<div class="fila">' + l.map(function (x) { return '<button class="dorado" data-accion="golden" data-valor="' + x.id + '">✨ Sugerido: ' + esc(persona(t, x.id).nombre) + ' (' + x.pct + ') · Elegir</button>'; }).join('') + '</div>' : '';
+  }
+
   // ----- sonidos, confeti y estilos nuevos -----
   const estilo = document.createElement('style');
-  estilo.textContent = '.cartas.cuatro{grid-template-columns:repeat(4,minmax(0,1fr))}@media (max-width:800px){.cartas.cuatro{grid-template-columns:repeat(2,minmax(0,1fr))}}#app>a.atras{align-self:flex-start;display:inline-flex;align-items:center;gap:8px;padding:10px 20px;border:2px solid var(--cian);border-radius:999px;background:var(--tarjeta);box-shadow:0 0 14px #3DF5FF55;font-family:"Russo One",sans-serif;font-weight:400}#app>a.atras:hover{background:var(--cian);color:var(--fondo)}.menu{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}.menu>*{min-height:64px;width:100%}.filtros{display:flex;flex-direction:column;gap:10px;padding:14px;border:2px solid #44445F;border-radius:18px;background:var(--tarjeta)}.filtros .fila{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:10px}@media (max-width:800px){.menu{grid-template-columns:repeat(2,minmax(0,1fr))}}#app{width:100%;max-width:1600px}.dias{grid-template-columns:repeat(6,minmax(0,1fr))}@media (max-width:1100px){.dias{grid-template-columns:repeat(3,minmax(0,1fr))}}.dia .btn{width:100%;padding:0 8px}.equipos{display:flex;flex-direction:column;gap:14px}.atletas{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}@media (max-width:900px){.atletas{grid-template-columns:repeat(2,minmax(0,1fr))}}.atleta{display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 8px;border:2px solid;border-radius:16px;background:var(--fondo)}.atleta input[type=text]{width:100%;text-align:center;font-family:"Russo One",sans-serif;border-width:1px;border-color:#44445F;height:38px}.linea{align-self:stretch;text-align:center;font-size:14px;padding-top:5px;border-top:1px solid #2C2C48}.atleta.fuera{border-color:#55556E!important;filter:grayscale(1);opacity:.6}.avatar{display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:50%;font-family:"Russo One",sans-serif;font-size:13px;vertical-align:middle;align-self:center}.avatar.grande{width:54px;height:54px;font-size:19px}.completa table{font-size:13px;white-space:nowrap}.completa th,.completa td{padding:8px 6px}.completa th:nth-child(2),.completa td:nth-child(2){text-align:left}.escenario{min-height:230px;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:10px;border:3px solid var(--cian);border-radius:22px;background:var(--tarjeta);padding:14px}.versus{display:grid;grid-template-columns:1fr 50px 1fr;gap:12px;align-items:center;text-align:center;width:100%}.versus .gran{min-height:130px;flex-direction:column;border-width:4px;font-family:"Russo One",sans-serif;font-size:34px}.gran .vidas{color:#FF3D71;font-size:22px}.escenario .reel{border:0}summary{cursor:pointer;font-weight:700}.podio{display:flex;justify-content:center;align-items:flex-end;gap:16px;flex-wrap:wrap}.podio>div{width:260px;border:3px solid;border-radius:20px;background:var(--tarjeta);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;font-family:"Russo One",sans-serif;font-size:22px}.podio small{font-size:14px}.ancho{overflow-x:auto}table{width:100%;border-collapse:collapse;background:var(--tarjeta)}th,td{padding:10px;border-bottom:1px solid #44445F;text-align:center}th{color:var(--cian)}#sonido{position:fixed;right:16px;bottom:16px;z-index:5}.confeti{position:fixed;top:-12px;width:10px;height:16px;pointer-events:none;animation:caer 2.6s linear forwards}@keyframes caer{to{transform:translateY(105vh) rotate(720deg)}}@media (prefers-reduced-motion:reduce){.confeti{display:none}}';
+  estilo.textContent = '.cementerio{display:flex;flex-wrap:wrap;justify-content:center;align-items:flex-end;gap:22px;padding:40px 20px;border-radius:24px;border:2px solid #44445F;background:linear-gradient(180deg,#0B0B18 0%,#15152A 55%,#3A3A55 100%)}.lapida{width:180px;display:flex;flex-direction:column;align-items:center;gap:6px;padding:22px 10px 16px;border:3px solid;border-radius:90px 90px 8px 8px;background:linear-gradient(180deg,#2C2C40,#15152A);color:var(--letra);text-decoration:none;box-shadow:0 10px 30px #9CA3AF44}.lapida:hover{transform:translateY(-4px)}.lapida b{font-family:"Russo One",sans-serif;font-weight:400;font-size:22px}.piedra{font-size:42px}.campeon{display:flex;flex-direction:column;align-items:center;gap:8px;padding:18px;border:3px solid var(--amarillo);border-radius:20px;background:var(--tarjeta);color:var(--letra);text-decoration:none;box-shadow:0 0 22px #FFD23F55}.campeon strong{font-family:"Russo One",sans-serif;font-weight:400;font-size:28px}.campeon.vacante{border-style:dashed;box-shadow:none;opacity:.6}.cartas.cuatro{grid-template-columns:repeat(4,minmax(0,1fr))}@media (max-width:800px){.cartas.cuatro{grid-template-columns:repeat(2,minmax(0,1fr))}}#app>a.atras{align-self:flex-start;display:inline-flex;align-items:center;gap:8px;padding:10px 20px;border:2px solid var(--cian);border-radius:999px;background:var(--tarjeta);box-shadow:0 0 14px #3DF5FF55;font-family:"Russo One",sans-serif;font-weight:400}#app>a.atras:hover{background:var(--cian);color:var(--fondo)}.menu{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:12px}.menu>*{min-height:64px;width:100%}.filtros{display:flex;flex-direction:column;gap:10px;padding:14px;border:2px solid #44445F;border-radius:18px;background:var(--tarjeta)}.filtros .fila{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:10px}@media (max-width:800px){.menu{grid-auto-flow:row;grid-template-columns:repeat(2,minmax(0,1fr))}}#app{width:100%;max-width:1600px}.dias{grid-template-columns:repeat(6,minmax(0,1fr))}@media (max-width:1100px){.dias{grid-template-columns:repeat(3,minmax(0,1fr))}}.dia .btn{width:100%;padding:0 8px}.equipos{display:flex;flex-direction:column;gap:14px}.atletas{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}@media (max-width:900px){.atletas{grid-template-columns:repeat(2,minmax(0,1fr))}}.atleta{display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 8px;border:2px solid;border-radius:16px;background:var(--fondo)}.atleta input[type=text]{width:100%;text-align:center;font-family:"Russo One",sans-serif;border-width:1px;border-color:#44445F;height:38px}.linea{align-self:stretch;text-align:center;font-size:14px;padding-top:5px;border-top:1px solid #2C2C48}.atleta.fuera{border-color:#55556E!important;filter:grayscale(1);opacity:.6}.avatar{display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:50%;font-family:"Russo One",sans-serif;font-size:13px;vertical-align:middle;align-self:center}.avatar.grande{width:54px;height:54px;font-size:19px}.completa table{font-size:13px;white-space:nowrap}.completa th,.completa td{padding:8px 6px}.completa th:nth-child(2),.completa td:nth-child(2){text-align:left}.escenario{min-height:230px;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:10px;border:3px solid var(--cian);border-radius:22px;background:var(--tarjeta);padding:14px}.versus{display:grid;grid-template-columns:1fr 50px 1fr;gap:12px;align-items:center;text-align:center;width:100%}.versus .gran{min-height:130px;flex-direction:column;border-width:4px;font-family:"Russo One",sans-serif;font-size:34px}.gran .vidas{color:#FF3D71;font-size:22px}.escenario .reel{border:0}summary{cursor:pointer;font-weight:700}.podio{display:flex;justify-content:center;align-items:flex-end;gap:16px;flex-wrap:wrap}.podio>div{width:260px;border:3px solid;border-radius:20px;background:var(--tarjeta);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;font-family:"Russo One",sans-serif;font-size:22px}.podio small{font-size:14px}.ancho{overflow-x:auto}table{width:100%;border-collapse:collapse;background:var(--tarjeta)}th,td{padding:10px;border-bottom:1px solid #44445F;text-align:center}th{color:var(--cian)}#sonido{position:fixed;right:16px;bottom:16px;z-index:5}.confeti{position:fixed;top:-12px;width:10px;height:16px;pointer-events:none;animation:caer 2.6s linear forwards}@keyframes caer{to{transform:translateY(105vh) rotate(720deg)}}@media (prefers-reduced-motion:reduce){.confeti{display:none}}';
   document.head.appendChild(estilo);
   // icono propio para la pestaña del navegador
   const icono = document.createElement('link');
@@ -1224,6 +1297,9 @@
     const ruta = location.hash.replace(/^#\/?/, '').split('/');
     if (ruta[0] !== 'atleta' && location.hash) origen = location.hash;
     if (ruta[0] === 'general') app.innerHTML = pintarGeneral();
+    else if (ruta[0] === 'fama') app.innerHTML = pintarFama();
+    else if (ruta[0] === 'cara') app.innerHTML = pintarCara();
+    else if (ruta[0] === 'temporada' && ruta[2] === 'cementerio') app.innerHTML = pintarCementerio(ruta[1]);
     else if (ruta[0] === 'atleta') app.innerHTML = pintarAtleta(ruta[1], ruta[2]);
     else if (ruta[0] === 'nueva') { if (!borrador || borrador.tipo) borrador = nuevoBorrador(); app.innerHTML = pintarNueva(); }
     else if (ruta[0] === 'temporada' && ruta[2] === 'cronograma') { app.innerHTML = pintarCrono(ruta[1]); }
@@ -1256,6 +1332,7 @@
   });
 
   app.addEventListener('change', function (e) {
+    if (e.target.dataset.cara) { cara[e.target.dataset.cara] = e.target.value; pintar(); return; }
     if (e.target.dataset.nom !== undefined) { seleccion['nom' + e.target.dataset.nom] = e.target.value; pintar(); return; }
     if (e.target.dataset.accion !== 'cargar' || !e.target.files[0]) return;
     Almacen.leerRespaldo(e.target.files[0]).then(function (d) {
@@ -1311,6 +1388,7 @@
     else if (accion === 'tksortear') { const d = el.dataset.dia; iniciarSorteo('tk', function (t) { sortearBlindaje(semanaHabilitada(t).juegos[d + '-tk' + ramaSel]); }, ramaSel); return; }
     else if (accion.indexOf('tk') === 0) { const t = temporadaActual(); accionToken(t, semanaHabilitada(t), accion, el); guardar(); }
     else if (accion === 'deshacerEq') { deshacerEquipo(semanaHabilitada(temporadaActual()), el.dataset.juego); guardar(); }
+    else if (accion === 'caratemp') { cara.t = v; cara.a = ''; cara.b = ''; }
     else if (accion === 'iganar') ganarInd(Number(el.dataset.dia), el.dataset.rama, v);
     else if (accion === 'ireiniciar') { if (confirm('¿Borrar esta competencia y empezarla de nuevo?')) { delete semanaHabilitada(temporadaActual()).juegos[el.dataset.dia + '-' + el.dataset.rama]; guardar(); } }
     else if (accion === 'iramas') ramaSel = v;
