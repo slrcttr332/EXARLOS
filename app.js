@@ -95,7 +95,7 @@
       return '<div class="atleta' + (fuera ? ' fuera' : '') + '" style="border-color:' + t.equipos[p.equipo].color + '">' + avatar(t, p, true) +
         '<input type="text" data-campo="renombrar" data-donde="temporada" data-id="' + p.id + '" value="' + esc(p.nombre) + '" aria-label="Nombre">' +
         linea(fuera || (actual && actual.golden === p.id ? '👑 Golden One' : '✅ En competencia')) +
-        linea('📈 ' + porc(a.v, a.n)) + linea('🥇' + a.oro + ' 🥈' + a.plata + ' 🥉' + a.bronce) + linea('⚡ Tokens: ' + a.tokens) +
+        linea('🏁 ' + a.n + ' · ✅ ' + a.v + ' · ❌ ' + (a.n - a.v)) + linea('📈 ' + porc(a.v, a.n)) + linea('🥇' + a.oro + ' 🥈' + a.plata + ' 🥉' + a.bronce) + linea('⚡ Tokens: ' + a.tokens) +
         linea('🌟 Transferibles: ' + (pr[p.id] ? Math.max(pr[p.id].trans, 0) : 0)) + linea('🏆 Récords: ' + a.rec) +
         '<a class="atras" href="#/atleta/' + t.id + '/' + p.id + '">Ver ficha →</a></div>';
     };
@@ -117,7 +117,7 @@
       '<div class="fila"><b>Sumar participante</b><input type="text" data-campo="nuevo" placeholder="Nombre" value="' + esc(borrador.nuevo) + '">' + ramas + equipos + '<button class="principal" data-accion="sumar">+ Agregar</button></div>' +
       (mensaje ? '<div class="aviso">' + esc(mensaje) + '</div>' : '') +
       '<div class="equipos">' + cols + '</div>' +
-      '<div class="menu">' + [['cronograma', '🗓️ Cronograma'], ['competencias', '⚔️ Competencias'], ['resumen', '📋 Resúmenes'], ['cementerio', '🪦 Cementerio']].map(function (x) { return '<a class="btn principal" href="#/temporada/' + t.id + '/' + x[0] + '">' + x[1] + '</a>'; }).join('') +
+      '<div class="menu">' + [['cronograma', '🗓️ Cronograma'], ['competencias', '⚔️ Competencias'], ['resumen', '📋 Resúmenes'], ['todos', '🕸️ Todos contra todos'], ['cementerio', '🪦 Cementerio']].map(function (x) { return '<a class="btn principal" href="#/temporada/' + t.id + '/' + x[0] + '">' + x[1] + '</a>'; }).join('') +
       (t.etapa || etapaLista(t) ? '<a class="btn principal" href="#/temporada/' + t.id + '/etapa">🛡️ Etapa individual</a>' : '<button class="principal" disabled>🔒 Etapa individual</button>') + '</div>' +
       (t.etapa || etapaLista(t) ? '' : '<div class="aviso">' + faltaEtapa(t) + '</div>') +
       '<div class="fila"><button class="peligro" data-accion="borrarTemporada" data-id="' + t.id + '">Borrar esta temporada</button></div>';
@@ -567,7 +567,7 @@
         if (!id) return '<div class="nominado vacio-nom"><span class="piedra">➕</span><b>Nominado ' + (k + 1) + '</b><button class="principal" data-accion="nomabrir" data-valor="' + k + '">Elegir</button></div>';
         const p = persona(t, id), motivo = sug[k] && sug[k].id === id ? sug[k].motivo : 'Elegido por ti';
         return '<div class="nominado" style="border-color:' + t.equipos[p.equipo].color + '"><div class="aviso">' + (k ? '🔻' : '❗') + ' NOMINADO ' + (k + 1) + '</div>' + avatar(t, p, true) + '<strong>' + esc(p.nombre) + '</strong><span class="motivo">' + esc(motivo) + '</span>' +
-          '<span class="linea">📈 ' + pct(m, id) + ' global</span><span class="linea">📊 ' + pct(ms, id) + ' semana</span><button data-accion="nomabrir" data-valor="' + k + '">Cambiar</button></div>';
+          '<span class="linea">🏁 ' + (m[id] ? m[id].n + ' · ✅ ' + m[id].v + ' · ❌ ' + (m[id].n - m[id].v) : 'sin duelos') + '</span><span class="linea">📈 ' + pct(m, id) + ' global</span><span class="linea">📊 ' + pct(ms, id) + ' semana</span><button data-accion="nomabrir" data-valor="' + k + '">Cambiar</button></div>';
       }).join('');
       const picker = abierto !== undefined && abierto !== null ? '<div class="selector"><b>Nominado ' + (Number(abierto) + 1) + ': elige a alguien</b>' + cand.filter(function (p) { return huecos.indexOf(p.id) < 0 || huecos[abierto] === p.id; }).map(function (p) {
         return '<button class="ficha' + (huecos[abierto] === p.id ? ' sel' : '') + '" style="border-color:' + t.equipos[p.equipo].color + '" data-accion="nomelegir" data-slot="' + abierto + '" data-id="' + p.id + '">' + esc(p.nombre) + ' · 📈 ' + pct(m, p.id) + '</button>';
@@ -847,7 +847,7 @@
         cand.filter(function (p) { return (w[p.id] || 0) === max; }).map(function (p) { return '<button class="ficha' + (seleccion[k + rama] === p.id ? ' sel' : '') + '" style="border-color:' + c[k].color + '" data-accion="elegir" data-clave="' + k + rama + '" data-valor="' + p.id + '">' + esc(p.nombre) + '</button>'; }).join('') + '</div></div>';
     }).join('');
     const listo = seleccion['0' + rama] && seleccion['1' + rama];
-    return '<div class="aviso">Ronda 3 · duelo de ' + (rama === 'H' ? 'hombres' : 'mujeres') + '. Elige uno por equipo (aparecen los que más han ganado).</div><div class="columnas">' + cols + '</div>' +
+    return '<div class="aviso">⭐ Ronda de los mejores · duelo de ' + (rama === 'H' ? 'hombres' : 'mujeres') + '. Elige uno por equipo (aparecen los que más han ganado).</div><div class="columnas">' + cols + '</div>' +
       '<div class="fila"><button class="principal" data-accion="confirmar" data-tipo="r3" data-rama="' + rama + '" data-dia="' + dia + '"' + (listo ? '' : ' disabled') + '>⚔️ Empezar duelo</button></div>';
   }
 
@@ -888,7 +888,7 @@
     const rondas = j.rondas.map(function (r, ri) {
       const esRelevo = r.tipo === 'relevo';
       if (!esRelevo && !r.tipo) nReg++;
-      return '<div class="ronda"><h2>' + (esRelevo ? 'Relevo mixto 2 vs 2' : r.tipo === 'r3' ? 'Ronda 3 · duelo ' + (n3 = n3 + 1) : 'Ronda ' + nReg) + '</h2>' + r.duelos.map(function (d, di) {
+      return '<div class="ronda"><h2>' + (esRelevo ? 'Relevo mixto 2 vs 2' : r.tipo === 'r3' ? '⭐ Ronda de los mejores · duelo ' + (n3 = n3 + 1) : 'Ronda ' + nReg) + '</h2>' + r.duelos.map(function (d, di) {
         const cerrado = d.ganador === null && (j.ganador !== null || (nn && !esRelevo));
         const nombres = function (x) { return Array.isArray(x) ? x.map(function (pid) { const q = persona(t, pid); return marca(q.rama) + esc(q.nombre); }).join(' + ') : esc(persona(t, x).nombre); };
         const lado = function (k, x) { return '<button class="lado" style="border-color:' + c[k].color + ';' + (d.ganador === k ? 'background:' + c[k].color : '') + '" data-accion="ganar" data-dia="' + dia + '" data-ronda="' + ri + '" data-duelo="' + di + '" data-valor="' + k + '"' + (cerrado ? ' disabled' : '') + '>' + (d.ganador === k ? '★ ' : '') + nombres(x) + '</button>'; };
@@ -896,12 +896,17 @@
       }).join('') + '</div>';
     }).join('');
     let accion;
-    const sig = relevoAbierto ? { d: ult.duelos[0], r: j.rondas.length - 1, i: 0 } : pendiente(j);
+    // La ronda de los mejores (1 hombre y 1 mujer) solo se juega con el marcador en 8-8, 9-7 o 7-9
+    const nMejores = j.rondas.filter(function (r) { return r.tipo === 'r3'; }).length;
+    const mejoresAbierto = !!(ult && ult.tipo === 'r3' && ult.duelos[0].ganador === null && j.ganador === null);
+    const entra = (p[0] === 8 && p[1] === 8) || (p[0] === 9 && p[1] === 7) || (p[0] === 7 && p[1] === 9);
+    const sig = relevoAbierto || mejoresAbierto ? { d: ult.duelos[0], r: j.rondas.length - 1, i: 0 } : pendiente(j);
     if (girando) accion = caja(REEL + '<div class="aviso">🎰 Sorteando la ronda ' + (nReg + 1) + '…</div>');
     else if (j.ganador !== null) accion = caja('<div class="victoria">🏆 GANA EL EQUIPO ' + esc(c[j.ganador].nombre).toUpperCase() + '</div>');
     else if (nn && !relevoAbierto) accion = panelRelevo(t, j, dia);
+    else if (relevoAbierto || mejoresAbierto) accion = caja(versus(t, [sig.d.a, sig.d.b], function (x, k) { return 'data-accion="ganar" data-dia="' + dia + '" data-ronda="' + sig.r + '" data-duelo="' + sig.i + '" data-valor="' + k + '"'; }, null, relevoAbierto ? '⚡ Relevo mixto' : '⭐ Ronda de los mejores'));
+    else if (nMejores === 1 || (nMejores === 0 && entra)) accion = panelRonda3(t, j, dia);
     else if (sig) accion = caja(versus(t, [sig.d.a, sig.d.b], function (x, k) { return 'data-accion="ganar" data-dia="' + dia + '" data-ronda="' + sig.r + '" data-duelo="' + sig.i + '" data-valor="' + k + '"'; }, null, relevoAbierto ? '⚡ Relevo mixto' : ''));
-    else if (nReg >= 2) accion = panelRonda3(t, j, dia);
     else accion = caja(botonSorteo('data-accion="sortear" data-dia="' + dia + '"', 'Sortear ronda ' + (nReg + 1)));
     return atras + '<h1>' + e[0] + ' ' + esc(e[1]).toUpperCase() + '</h1>' +
       '<div class="marcador"><span style="color:' + c[0].color + '">' + esc(c[0].nombre) + '</span><b>' + p[0] + '</b><i>-</i><b>' + p[1] + '</b><span style="color:' + c[1].color + '">' + esc(c[1].nombre) + '</span></div>' +
@@ -990,7 +995,18 @@
   }
 
   // ----- estadísticas: salón general y tarjeta de atleta -----
-  const filtro = { temp: 'T', rama: 'T', ord: 'Efectividad' };
+  const filtro = { temp: 'T', rama: 'T', ord: 'Efectividad', vista: 'lista', ordT: 'duelos' };
+  // Piezas comunes de las tablas: pastillas de color y barra de efectividad
+  function pc(n) { return '<span class="pil c">' + n + '</span>'; }
+  function pv(n) { return '<span class="pil v">' + n + '</span>'; }
+  function pd(n) { return '<span class="pil d">' + n + '</span>'; }
+  function barra(v, n) {
+    if (!n) return '—';
+    const x = Math.round(100 * v / n);
+    return '<div class="barra"><div class="b"><i style="width:' + x + '%"></i></div><span>' + (100 * v / n).toFixed(1) + '%</span></div>';
+  }
+  function eq(color) { return '<tr class="fila-eq" style="--eq:' + color + '">'; }
+  function trio(v, n) { return pc(n) + ' ' + pv(v) + ' ' + pd(n - v); }   // carreras · victorias · derrotas
 
   // Semanas normales + semanas de la etapa individual + gran final, todas con sus duelos
   function periodos(t) {
@@ -1070,14 +1086,14 @@
     const podio = '<div class="podio">' + [[1, '🥈', '#C9D3E0', 170], [0, '👑', '#FFD23F', 205], [2, '🥉', '#FF9A4D', 145]].filter(function (x) { return filas[x[0]] && filas[x[0]].n; }).map(function (x) {
       return '<div style="height:' + x[3] + 'px;border-color:' + x[2] + ';box-shadow:0 0 22px ' + x[2] + '88"><span class="corona">' + x[1] + '</span>' + enlace(filas[x[0]].t, filas[x[0]].p) + '<small>' + esc(dato(filas[x[0]])) + '</small></div>';
     }).join('') + '</div>';
-    const columnas = [['🏁 Carreras', function (a) { return a.n; }], ['✅ Victorias', function (a) { return a.v; }], ['❌ Derrotas', function (a) { return a.n - a.v; }], ['📈 Efectividad', function (a) { return porc(a.v, a.n); }],
+    const columnas = [['🏁 Carreras', function (a) { return pc(a.n); }], ['✅ Victorias', function (a) { return pv(a.v); }], ['❌ Derrotas', function (a) { return pd(a.n - a.v); }], ['📈 Efectividad', function (a) { return barra(a.v, a.n); }],
       ['🏆 Récords', function (a) { return a.rec; }], ['👑 Golden', function (a) { return a.golden; }], ['🥇', function (a) { return a.oro; }], ['🥈', function (a) { return a.plata; }], ['🥉', function (a) { return a.bronce; }],
-      ['🌟 Transf.', function (a) { return a.tr; }], ['⚡ Tokens', function (a) { return a.tokens; }], ['💔 Eliminación', function (a) { return a.en ? a.ev + ' de ' + a.en + ' · ' + porc(a.ev, a.en) : '—'; }], ['Estado', function (a) { return a.estado; }]];
+      ['🌟 Transf.', function (a) { return a.tr; }], ['⚡ Tokens', function (a) { return a.tokens; }], ['💔 Eliminaciones', function (a) { return a.en ? porc(a.ev, a.en) : '—'; }], ['Estado', function (a) { return a.estado; }]];
     const tabla = '<div class="ancho completa"><table><tr><th>#</th><th>Atleta</th>' + columnas.map(function (c) { return '<th>' + c[0] + '</th>'; }).join('') + '<th>Temporada</th></tr>' + filas.map(function (a, i) {
-      return '<tr><td>' + (i + 1) + '</td><td>' + avatar(a.t, a.p) + ' ' + enlace(a.t, a.p) + '</td>' + columnas.map(function (c) { return '<td>' + c[1](a) + '</td>'; }).join('') + '<td>' + esc(a.t.nombre) + '</td></tr>';
+      return eq(a.t.equipos[a.p.equipo].color) + '<td>' + (i + 1) + '</td><td>' + avatar(a.t, a.p) + ' ' + enlace(a.t, a.p) + '</td>' + columnas.map(function (c) { return '<td>' + c[1](a) + '</td>'; }).join('') + '<td>' + esc(a.t.nombre) + '</td></tr>';
     }).join('') + '</table></div>';
-    const lista = records.length ? '<h2>Récords semanales</h2><div class="ancho"><table>' + records.map(function (x) {
-      return '<tr><td>' + esc(x.t.nombre) + '</td><td>' + x.semana + '</td><td>' + (x.rama === 'H' ? 'Varonil' : 'Femenil') + '</td><td>' + x.ids.map(function (i) { return esc(persona(x.t, i).nombre); }).join(', ') + '</td><td>' + x.valor.toFixed(2) + '%</td></tr>';
+    const lista = records.length ? '<h2>🏆 Récords semanales</h2><div class="ancho"><table><tr><th>Temporada</th><th>Semana</th><th>Rama</th><th>Atleta</th><th>Efectividad</th></tr>' + records.map(function (x) {
+      return eq(x.t.equipos[persona(x.t, x.ids[0]).equipo].color) + '<td>' + esc(x.t.nombre) + '</td><td>' + x.semana + '</td><td>' + (x.rama === 'H' ? '🏃‍♂️ Varonil' : '🏃‍♀️ Femenil') + '</td><td>' + x.ids.map(function (i) { return avatar(x.t, persona(x.t, i)) + ' ' + esc(persona(x.t, i).nombre); }).join(' · ') + '</td><td>' + barra(x.valor, 100) + '</td></tr>';
     }).join('') + '</table></div>' : '';
     return '<a class="atras" href="#/">← Inicio</a><h1>SALÓN GENERAL</h1>' + '<div class="filtros">' + chips('temp', [['T', 'Todas las temporadas']].concat(datos.temporadas.map(function (t) { return [t.id, t.nombre]; }))) +
       chips('rama', [['T', 'Todos'], ['H', 'Hombres'], ['M', 'Mujeres']]) + chips('ord', ['Efectividad', 'Victorias', 'Carreras', 'Récords', 'Medallas', 'Tokens'].map(function (o) { return [o, o]; })) + '</div>' +
@@ -1094,8 +1110,8 @@
     const c = t.equipos[a.p.equipo].color, pr = premios(t)[pid];
     const dato = function (titulo, valor) { return '<div class="carta"><span>' + titulo + '</span><b>' + valor + '</b></div>'; };
     return volver() + '<div class="fila">' + avatar(t, a.p, true) + '</div><h1 style="color:' + c + '">' + marca(a.p.rama) + esc(a.p.nombre) + '</h1><div class="aviso">' + esc(t.nombre) + ' · Equipo ' + esc(t.equipos[a.p.equipo].nombre) + '</div>' +
-      '<div class="cartas cuatro">' + dato('📈 Efectividad', porc(a.v, a.n)) + dato('✅ Victorias', a.v) + dato('❌ Derrotas', a.n - a.v) + dato('🏆 Récords semanales', a.rec) +
-      dato('Medallas 🥇 🥈 🥉', a.oro + ' · ' + a.plata + ' · ' + a.bronce) + dato('Transferibles 🌟', a.trans) + dato('Tokens ⚡', a.tokens) + dato('Eliminación (aparte)', a.en ? a.ev + ' de ' + a.en : '—') + '</div>' +
+      '<div class="cartas cuatro">' + dato('🏁 Carreras', a.n) + dato('✅ Victorias', a.v) + dato('❌ Derrotas', a.n - a.v) + dato('📈 Efectividad', porc(a.v, a.n)) + dato('🏆 Récords semanales', a.rec) + dato('💔 Eliminaciones', a.en ? porc(a.ev, a.en) : '—') +
+      dato('Medallas 🥇 🥈 🥉', a.oro + ' · ' + a.plata + ' · ' + a.bronce) + dato('Transferibles 🌟', a.trans) + dato('Tokens ⚡', a.tokens) + '</div>' +
       '<div class="ronda"><h2>Semana por semana</h2>' + (a.semanas.length ? a.semanas.map(function (x) { return '<span>' + x + '</span>'; }).join('') : '<span>Sin duelos todavía.</span>') + '</div>' + tablaDirectos(t, pid);
   }
 
@@ -1119,9 +1135,9 @@
     periodos(t).forEach(function (x) { Object.values(x.juegos).forEach(function (j) { cuentaDuelos(duelosDe(j), 'g', 'p'); }); });
     (t.semanas || []).forEach(function (w) { cuentaDuelos((w.elim && w.elim.reg) || [], 'eg', 'ep'); });
     const ids = Object.keys(r).sort(function (a, b) { return persona(t, a).nombre.localeCompare(persona(t, b).nombre); });
-    return '<h2>Enfrentamientos directos</h2>' + (ids.length ? '<div class="ancho"><table><tr><th>Contra</th><th>Ganados</th><th>Perdidos</th><th>En eliminación (aparte)</th></tr>' + ids.map(function (i) {
-      const x = r[i];
-      return '<tr><td>' + esc(persona(t, i).nombre) + '</td><td>' + x.g + '</td><td>' + x.p + '</td><td>' + (x.eg + x.ep ? x.eg + ' - ' + x.ep : '—') + '</td></tr>';
+    return '<h2>⚔️ Enfrentamientos directos</h2>' + (ids.length ? '<div class="ancho"><table><tr><th>Contra</th><th>🏁 Duelos</th><th>✅ Ganados</th><th>❌ Perdidos</th><th>📈 Efectividad</th><th>💔 Eliminaciones</th></tr>' + ids.map(function (i) {
+      const x = r[i], p = persona(t, i);
+      return eq(t.equipos[p.equipo].color) + '<td>' + avatar(t, p) + ' ' + esc(p.nombre) + '</td><td>' + pc(x.g + x.p) + '</td><td>' + pv(x.g) + '</td><td>' + pd(x.p) + '</td><td>' + barra(x.g, x.g + x.p) + '</td><td>' + (x.eg + x.ep ? porc(x.eg, x.eg + x.ep) : '—') + '</td></tr>';
     }).join('') + '</table></div>' : '<div class="vacio">Sin duelos todavía.</div>');
   }
 
@@ -1155,7 +1171,7 @@
           ganadores.push([titulo, (zona || esRuta) && vivos.length === 1 ? (zona ? '❗ Nominado: ' : '⚡ ') + nom(vivos[0].id) : 'sin terminar']);
         }
       });
-      if (w.elim) apunta('Domingo · Eliminación (conteo aparte)', w.elim);
+      if (w.elim) apunta('Domingo · Eliminación', w.elim);
     } else if (x.final) {
       ['H', 'M'].forEach(function (r) {
         const f = t.etapa.final[r];
@@ -1188,8 +1204,8 @@
     }
     const filas = Object.keys(m).sort(function (a, b) { return efec(m, b) - efec(m, a) || m[b].v - m[a].v; });
     return atras + semanas + cabeza +
-      '<h2>🏆 Ganadores</h2><div class="ancho"><table>' + ganadores.map(function (g) { return '<tr><td>' + g[0] + '</td><td>' + g[1] + '</td></tr>'; }).join('') + '</table></div>' +
-      '<h2>📈 Efectividad</h2><div class="ancho"><table><tr><th>#</th><th>Atleta</th><th>Carreras</th><th>Ganadas</th><th>%</th></tr>' + filas.map(function (i, k) { return '<tr><td>' + (k + 1) + '</td><td>' + nom(i) + '</td><td>' + m[i].n + '</td><td>' + m[i].v + '</td><td>' + pct(m, i) + '</td></tr>'; }).join('') + '</table></div>' +
+      '<h2>🏆 Ganadores</h2><div class="ancho"><table>' + '<tr><th>Competencia</th><th>Ganador</th></tr>' + ganadores.map(function (g) { return '<tr class="fila-eq" style="--eq:var(--amarillo)"><td>' + g[0] + '</td><td>' + g[1] + '</td></tr>'; }).join('') + '</table></div>' +
+      '<h2>📈 Efectividad</h2><div class="ancho"><table><tr><th>#</th><th>Atleta</th><th>🏁 Carreras</th><th>✅ Victorias</th><th>❌ Derrotas</th><th>📈 Efectividad</th></tr>' + filas.map(function (i, k) { const p = persona(t, i); return eq(t.equipos[p.equipo].color) + '<td>' + (k + 1) + '</td><td>' + avatar(t, p) + ' ' + nom(i) + '</td><td>' + pc(m[i].n) + '</td><td>' + pv(m[i].v) + '</td><td>' + pd(m[i].n - m[i].v) + '</td><td>' + barra(m[i].v, m[i].n) + '</td></tr>'; }).join('') + '</table></div>' +
       '<details class="ronda" open><summary>⚔️ Todos los duelos, día por día</summary>' + Object.keys(dias).map(function (d) {
         const lado = function (id, gano) { const p = persona(t, id), c = t.equipos[p.equipo].color; return '<span class="lado-duelo' + (gano ? ' gano' : '') + '" style="' + (gano ? 'background:' + c + ';border-color:' + c : 'border-color:' + c) + '">' + avatar(t, p) + '<span>' + esc(p.nombre) + (gano ? ' 🏆' : '') + '</span></span>'; };
         return '<div class="bloque-duelos"><div class="cabeza-duelos"><b>' + d + '</b><span>' + dias[d].length + ' duelos</span></div><div class="lista-duelos">' + dias[d].map(function (p) { return '<div class="duelo-fila">' + lado(p[0], true) + '<i>vs</i>' + lado(p[1], false) + '</div>'; }).join('') + '</div></div>';
@@ -1209,7 +1225,7 @@
     return '<a class="atras" href="#/temporada/' + t.id + '">← ' + esc(t.nombre) + '</a><h1>🕯️ CEMENTERIO 🕯️</h1><div class="aviso">' + esc(t.nombre) + '</div>' +
       (idos.length ? '<div class="cementerio">' + idos.map(function (a) {
         const c = t.equipos[a.p.equipo].color;
-        return '<a class="lapida" style="border-color:' + c + '" href="#/atleta/' + t.id + '/' + a.p.id + '"><span class="piedra">🪦</span><b>' + esc(a.p.nombre) + '</b><span>' + (a.p.eliminado ? 'Semana ' + a.p.eliminado : et.fuera[a.p.id] + '.º lugar') + '</span><span>📈 ' + porc(a.v, a.n) + '</span></a>';
+        return '<a class="lapida" style="border-color:' + c + '" href="#/atleta/' + t.id + '/' + a.p.id + '"><span class="piedra">🪦</span><b>' + esc(a.p.nombre) + '</b><span>' + (a.p.eliminado ? 'Semana ' + a.p.eliminado : et.fuera[a.p.id] + '.º lugar') + '</span><span>🏁 ' + a.n + ' · ✅ ' + a.v + ' · ❌ ' + (a.n - a.v) + '</span><span>📈 ' + porc(a.v, a.n) + '</span></a>';
       }).join('') + '</div>' : '<div class="vacio">Aquí todavía no descansa nadie.</div>');
   }
 
@@ -1221,7 +1237,7 @@
         const titulo = r === 'H' ? 'CAMPEÓN' : 'CAMPEONA';
         if (!a) return '<div class="campeon vacante"><span class="corona">❔</span><b>' + titulo + '</b><span>Por coronar</span></div>';
         return '<a class="campeon" href="#/atleta/' + t.id + '/' + id + '"><span class="corona">🏆</span><b>' + titulo + '</b>' + avatar(t, a.p, true) + '<strong>' + esc(a.p.nombre) + '</strong>' +
-          '<span>📈 ' + porc(a.v, a.n) + '</span><span>🥇' + a.oro + ' 🥈' + a.plata + ' 🥉' + a.bronce + '</span><span>⚡ Tokens: ' + a.tokens + '</span><span>🏆 Récords: ' + a.rec + '</span></a>';
+          '<span>🏁 ' + a.n + ' · ✅ ' + a.v + ' · ❌ ' + (a.n - a.v) + '</span><span>📈 ' + porc(a.v, a.n) + '</span><span>🥇' + a.oro + ' 🥈' + a.plata + ' 🥉' + a.bronce + '</span><span>⚡ Tokens: ' + a.tokens + '</span><span>🏆 Récords: ' + a.rec + '</span></a>';
       }).join('') + '</div></div>';
     }).join('');
     return '<a class="atras" href="#/">← Inicio</a><h1>🏛️ SALÓN DE LA FAMA</h1>' + (tarjetas || '<div class="vacio">Todavía no hay temporadas.</div>');
@@ -1246,11 +1262,11 @@
       let ga = 0, gb = 0, ea = 0, eb = 0;
       periodos(t).forEach(function (x) { Object.values(x.juegos).forEach(function (j) { duelosDe(j).forEach(function (d) { if (d[0] === A.p.id && d[1] === B.p.id) ga++; if (d[0] === B.p.id && d[1] === A.p.id) gb++; }); }); });
       (t.semanas || []).forEach(function (w) { ((w.elim && w.elim.reg) || []).forEach(function (d) { if (d[0] === A.p.id && d[1] === B.p.id) ea++; if (d[0] === B.p.id && d[1] === A.p.id) eb++; }); });
-      const fila = function (x, titulo, y) { return '<tr><td>' + x + '</td><th>' + titulo + '</th><td>' + y + '</td></tr>'; };
+      const fila = function (x, titulo, y, nx, ny) { return '<tr class="fila-eq" style="--eq:var(--cian)"><td class="' + (nx > ny ? 'mejor' : '') + '">' + x + '</td><th>' + titulo + '</th><td class="' + (ny > nx ? 'mejor' : '') + '">' + y + '</td></tr>'; };
       const lado = function (x) { return '<div class="campeon">' + avatar(t, x.p, true) + '<strong>' + esc(x.p.nombre) + '</strong></div>'; };
       cuerpo = '<div class="columnas">' + lado(A) + lado(B) + '</div><div class="marcador"><b>' + ga + '</b><i>-</i><b>' + gb + '</b></div>' +
         '<div class="aviso">' + (ga + gb === 0 ? 'Todavía no se han enfrentado.' : ga === gb ? 'Van empatados.' : 'Domina ' + esc((ga > gb ? A : B).p.nombre)) + '</div>' +
-        '<div class="ancho"><table>' + fila(porc(A.v, A.n), '📈 Efectividad', porc(B.v, B.n)) + fila(A.v, '✅ Victorias', B.v) + fila(A.rec, '🏆 Récords', B.rec) + fila(A.oro, '🥇 Oros', B.oro) + fila(A.tokens, '⚡ Tokens', B.tokens) + fila(ea, '💔 En eliminación (aparte)', eb) + '</table></div>';
+        '<div class="ancho"><table>' + fila(pc(A.n), '🏁 Carreras', pc(B.n), A.n, B.n) + fila(pv(A.v), '✅ Victorias', pv(B.v), A.v, B.v) + fila(pd(A.n - A.v), '❌ Derrotas', pd(B.n - B.v), B.n - B.v, A.n - A.v) + fila(barra(A.v, A.n), '📈 Efectividad', barra(B.v, B.n), A.n ? A.v / A.n : 0, B.n ? B.v / B.n : 0) + fila(A.rec, '🏆 Récords', B.rec, A.rec, B.rec) + fila(A.oro, '🥇 Oros', B.oro, A.oro, B.oro) + fila(A.tokens, '⚡ Tokens', B.tokens, A.tokens, B.tokens) + fila(ea + eb ? porc(ea, ea + eb) : '—', '💔 Eliminaciones', ea + eb ? porc(eb, ea + eb) : '—', ea, eb) + '</table></div>';
     }
     return atras + temps + '<div class="columnas">' + elegir('a') + elegir('b') + '</div>' + cuerpo;
   }
@@ -1269,9 +1285,57 @@
     return l.length ? '<div class="fila">' + l.map(function (x) { return '<button class="dorado" data-accion="golden" data-valor="' + x.id + '">✨ Sugerido: ' + esc(persona(t, x.id).nombre) + ' (' + x.pct + ') · Elegir</button>'; }).join('') + '</div>' : '';
   }
 
+  // ----- todos contra todos -----
+  // victorias de cada quien contra cada quien (las eliminaciones llevan su propia cuenta)
+  function cruces(t) {
+    const m = {};
+    periodos(t).forEach(function (x) { Object.values(x.juegos).forEach(function (j) { duelosDe(j).forEach(function (d) { (m[d[0]] = m[d[0]] || {})[d[1]] = ((m[d[0]] || {})[d[1]] || 0) + 1; }); }); });
+    return m;
+  }
+
+  function pintarTodos(id) {
+    const t = datos.temporadas.find(function (x) { return x.id === id; });
+    if (!t) return '<a class="atras" href="#/">← Inicio</a><div class="vacio">No encontré esa temporada.</div>';
+    const atras = '<a class="atras" href="#/temporada/' + t.id + '">← ' + esc(t.nombre) + '</a><h1>🕸️ TODOS CONTRA TODOS</h1>';
+    const m = cruces(t), gana = function (a, b) { return (m[a] && m[a][b]) || 0; };
+    const gente = t.participantes.filter(function (p) { return filtro.rama === 'T' || p.rama === filtro.rama; })
+      .sort(function (a, b) { return a.equipo - b.equipo || a.rama.localeCompare(b.rama) || a.nombre.localeCompare(b.nombre); });
+    const filtros = '<div class="filtros">' + chips('vista', [['lista', '📋 Lista de parejas'], ['matriz', '🔲 Matriz']]) + chips('rama', [['T', 'Todos'], ['H', 'Hombres'], ['M', 'Mujeres']]) +
+      (filtro.vista === 'lista' ? chips('ordT', [['duelos', 'Más duelos'], ['parejos', 'Más parejos'], ['dominio', 'Mayor dominio']]) : '') + '</div>';
+    let cuerpo = '';
+    if (filtro.vista === 'lista') {
+      const lista = [];
+      gente.forEach(function (a, i) { gente.slice(i + 1).forEach(function (b) {
+        const x = gana(a.id, b.id), y = gana(b.id, a.id);
+        if (x + y) lista.push({ a: a, b: b, x: x, y: y, n: x + y });
+      }); });
+      const claves = { duelos: function (p) { return p.n * 1000 + Math.abs(p.x - p.y); }, parejos: function (p) { return p.n * 10 - Math.abs(p.x - p.y) * 100 + 100000; }, dominio: function (p) { return Math.abs(p.x - p.y) * 1000 + p.n; } };
+      lista.sort(function (p, q) { return claves[filtro.ordT](q) - claves[filtro.ordT](p); });
+      const lado = function (p, gano) { const c = t.equipos[p.equipo].color; return '<span class="lado-duelo' + (gano ? ' gano' : '') + '" style="border-color:' + c + (gano ? ';background:' + c : '') + '">' + avatar(t, p) + '<span>' + esc(p.nombre) + '</span></span>'; };
+      const top = lista.slice().sort(function (p, q) { return q.n - p.n; })[0];
+      cuerpo = lista.length ? '<div class="aviso">' + lista.length + ' parejas ya se enfrentaron · la que más: ' + esc(top.a.nombre) + ' y ' + esc(top.b.nombre) + ' (' + top.n + ' duelos)</div><div class="parejas">' + lista.map(function (p) {
+        const pa = Math.round(100 * p.x / p.n), ca = t.equipos[p.a.equipo].color, cb = t.equipos[p.b.equipo].color;
+        return '<a class="pareja" href="#/cara" data-accion="carair" data-a="' + p.a.id + '" data-b="' + p.b.id + '">' + lado(p.a, p.x > p.y) + '<div class="medio"><div class="marc"><span class="pil v">' + p.x + '</span><span class="pil c">' + p.n + ' duelos</span><span class="pil v">' + p.y + '</span></div>' +
+          '<div class="dividida"><i style="width:' + pa + '%;background:' + ca + '"></i><i style="width:' + (100 - pa) + '%;background:' + cb + '"></i></div><div class="pcts"><span>' + pa + '%</span><span>' + (100 - pa) + '%</span></div></div>' + lado(p.b, p.y > p.x) + '</a>';
+      }).join('') + '</div>' : '<div class="vacio">Todavía no hay duelos entre atletas.</div>';
+    } else {
+      const cab = gente.map(function (p) { return '<th title="' + esc(p.nombre) + '">' + avatar(t, p) + '</th>'; }).join('');
+      cuerpo = '<div class="aviso">Cada casilla: victorias del atleta de la fila contra el de la columna (ganó - perdió).</div><div class="ancho"><table class="matriz"><tr><th></th>' + cab + '</tr>' + gente.map(function (a) {
+        return eq(t.equipos[a.equipo].color) + '<td class="nombre-fila">' + avatar(t, a) + ' ' + esc(a.nombre) + '</td>' + gente.map(function (b) {
+          if (a.id === b.id) return '<td class="diag"></td>';
+          const x = gana(a.id, b.id), y = gana(b.id, a.id);
+          if (!x && !y) return '<td class="nada">·</td>';
+          const f = x / (x + y), clase = f > 0.5 ? 'h1' : f < 0.5 ? 'h3' : 'h2';
+          return '<td class="celda ' + clase + '" title="' + esc(a.nombre) + ' vs ' + esc(b.nombre) + '">' + x + '-' + y + '</td>';
+        }).join('') + '</tr>';
+      }).join('') + '</table></div>';
+    }
+    return atras + filtros + cuerpo;
+  }
+
   // ----- sonidos, confeti y estilos nuevos -----
   const estilo = document.createElement('style');
-  estilo.textContent = '.nominados{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}.nominado{display:flex;flex-direction:column;align-items:center;gap:8px;padding:18px 14px;border:3px solid;border-radius:20px;background:var(--tarjeta)}.nominado strong{font-family:"Russo One",sans-serif;font-weight:400;font-size:28px}.nominado .motivo{color:var(--amarillo);font-weight:700;text-align:center;min-height:40px}.nominado .linea{align-self:stretch}.nominado button{width:100%}.vacio-nom{border-style:dashed;border-color:var(--gris);justify-content:center;min-height:300px}.bloque-duelos{margin-top:12px;border:2px solid #44445F;border-radius:16px;overflow:hidden}.cabeza-duelos{display:flex;justify-content:space-between;padding:10px 14px;background:#1D1D38;font-family:"Russo One",sans-serif}.lista-duelos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:10px}.duelo-fila{display:grid;grid-template-columns:1fr 34px 1fr;align-items:center;gap:6px}.duelo-fila i{text-align:center;color:var(--gris);font-size:13px}.lado-duelo{display:flex;align-items:center;gap:8px;padding:6px 10px;border:2px solid;border-radius:12px;opacity:.75}.lado-duelo.gano{opacity:1;font-weight:700}.lado-duelo .avatar{width:28px;height:28px;font-size:11px}@media (max-width:900px){.nominados{grid-template-columns:1fr}.lista-duelos{grid-template-columns:1fr}}.cementerio{display:flex;flex-wrap:wrap;justify-content:center;align-items:flex-end;gap:22px;padding:40px 20px;border-radius:24px;border:2px solid #44445F;background:linear-gradient(180deg,#0B0B18 0%,#15152A 55%,#3A3A55 100%)}.lapida{width:180px;display:flex;flex-direction:column;align-items:center;gap:6px;padding:22px 10px 16px;border:3px solid;border-radius:90px 90px 8px 8px;background:linear-gradient(180deg,#2C2C40,#15152A);color:var(--letra);text-decoration:none;box-shadow:0 10px 30px #9CA3AF44}.lapida:hover{transform:translateY(-4px)}.lapida b{font-family:"Russo One",sans-serif;font-weight:400;font-size:22px}.piedra{font-size:42px}.campeon{display:flex;flex-direction:column;align-items:center;gap:8px;padding:18px;border:3px solid var(--amarillo);border-radius:20px;background:var(--tarjeta);color:var(--letra);text-decoration:none;box-shadow:0 0 22px #FFD23F55}.campeon strong{font-family:"Russo One",sans-serif;font-weight:400;font-size:28px}.campeon.vacante{border-style:dashed;box-shadow:none;opacity:.6}.cartas.cuatro{grid-template-columns:repeat(4,minmax(0,1fr))}@media (max-width:800px){.cartas.cuatro{grid-template-columns:repeat(2,minmax(0,1fr))}}#app>a.atras{align-self:flex-start;display:inline-flex;align-items:center;gap:8px;padding:10px 20px;border:2px solid var(--cian);border-radius:999px;background:var(--tarjeta);box-shadow:0 0 14px #3DF5FF55;font-family:"Russo One",sans-serif;font-weight:400}#app>a.atras:hover{background:var(--cian);color:var(--fondo)}.menu{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:12px}.menu>*{min-height:64px;width:100%}.filtros{display:flex;flex-direction:column;gap:10px;padding:14px;border:2px solid #44445F;border-radius:18px;background:var(--tarjeta)}.filtros .fila{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:10px}@media (max-width:800px){.menu{grid-auto-flow:row;grid-template-columns:repeat(2,minmax(0,1fr))}}#app{width:100%;max-width:1600px}.dias{grid-template-columns:repeat(6,minmax(0,1fr))}@media (max-width:1100px){.dias{grid-template-columns:repeat(3,minmax(0,1fr))}}.dia .btn{width:100%;padding:0 8px}.equipos{display:flex;flex-direction:column;gap:14px}.atletas{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}@media (max-width:900px){.atletas{grid-template-columns:repeat(2,minmax(0,1fr))}}.atleta{display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 8px;border:2px solid;border-radius:16px;background:var(--fondo)}.atleta input[type=text]{width:100%;text-align:center;font-family:"Russo One",sans-serif;border-width:1px;border-color:#44445F;height:38px}.linea{align-self:stretch;text-align:center;font-size:14px;padding-top:5px;border-top:1px solid #2C2C48}.atleta.fuera{border-color:#55556E!important;filter:grayscale(1);opacity:.6}.avatar{display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:50%;font-family:"Russo One",sans-serif;font-size:13px;vertical-align:middle;align-self:center}.avatar.grande{width:54px;height:54px;font-size:19px}.completa table{font-size:13px;white-space:nowrap}.completa th,.completa td{padding:8px 6px}.completa th:nth-child(2),.completa td:nth-child(2){text-align:left}.escenario{min-height:230px;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:10px;border:3px solid var(--cian);border-radius:22px;background:var(--tarjeta);padding:14px}.versus{display:grid;grid-template-columns:1fr 50px 1fr;gap:12px;align-items:center;text-align:center;width:100%}.versus .gran{min-height:130px;flex-direction:column;border-width:4px;font-family:"Russo One",sans-serif;font-size:34px}.gran .vidas{color:#FF3D71;font-size:22px}.escenario .reel{border:0}summary{cursor:pointer;font-weight:700}.podio{display:flex;justify-content:center;align-items:flex-end;gap:16px;flex-wrap:wrap}.podio>div{width:260px;border:3px solid;border-radius:20px;background:var(--tarjeta);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;font-family:"Russo One",sans-serif;font-size:22px}.podio small{font-size:14px}.ancho{overflow-x:auto}table{width:100%;border-collapse:collapse;background:var(--tarjeta)}th,td{padding:10px;border-bottom:1px solid #44445F;text-align:center}th{color:var(--cian)}#sonido{position:fixed;right:16px;bottom:16px;z-index:5}.confeti{position:fixed;top:-12px;width:10px;height:16px;pointer-events:none;animation:caer 2.6s linear forwards}@keyframes caer{to{transform:translateY(105vh) rotate(720deg)}}@media (prefers-reduced-motion:reduce){.confeti{display:none}}';
+  estilo.textContent = '.parejas{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.pareja{display:grid;grid-template-columns:minmax(0,1fr) minmax(130px,1.2fr) minmax(0,1fr);align-items:center;gap:10px;padding:12px;border:2px solid #44445F;border-radius:16px;background:var(--tarjeta);color:var(--letra);text-decoration:none}.pareja:hover{border-color:var(--cian)}.pareja .lado-duelo{opacity:1}.marc{display:flex;justify-content:center;gap:6px}.dividida{display:flex;height:10px;border-radius:5px;overflow:hidden;margin:8px 0 4px;background:#2C2C48}.dividida i{display:block}.pcts{display:flex;justify-content:space-between;font-size:13px;font-weight:700}.matriz{border-spacing:3px}.matriz td{padding:6px 4px;min-width:42px;font-size:13px}.matriz .nombre-fila{text-align:left;white-space:nowrap;position:sticky;left:0}.matriz .celda.h1{background:#1E5B34;color:var(--verde);font-weight:700}.matriz .celda.h2{background:#4A4A1E;color:var(--amarillo);font-weight:700}.matriz .celda.h3{background:#5B1E34;color:#FF6B93;font-weight:700}.matriz .nada{color:#55556E}.matriz .diag{background:#0B0B18;border:1px dashed #33334F}@media (max-width:1100px){.parejas{grid-template-columns:1fr}}table{border-collapse:separate;border-spacing:0 6px;background:transparent}th{color:var(--cian);font-family:"Russo One",sans-serif;font-weight:400;border-bottom:0}td,th{border-bottom:0}td{background:var(--tarjeta)}tr.fila-eq td:first-child{border-left:6px solid var(--eq);border-radius:12px 0 0 12px}tr.fila-eq td:last-child{border-radius:0 12px 12px 0}tr.fila-eq:hover td{background:#1F1F3C}.pil{display:inline-block;min-width:30px;padding:2px 10px;border-radius:999px;font-weight:700}.pil.c{background:#1E3D5B;color:var(--cian)}.pil.v{background:#1E5B34;color:var(--verde)}.pil.d{background:#5B1E34;color:#FF6B93}.barra{display:flex;align-items:center;justify-content:center;gap:8px}.barra .b{flex:1;min-width:70px;max-width:140px;height:9px;border-radius:5px;background:#2C2C48;overflow:hidden}.barra .b i{display:block;height:100%;background:linear-gradient(90deg,var(--cian),var(--verde))}td.mejor{color:var(--cian);font-weight:700;font-size:1.15em}.nominados{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}.nominado{display:flex;flex-direction:column;align-items:center;gap:8px;padding:18px 14px;border:3px solid;border-radius:20px;background:var(--tarjeta)}.nominado strong{font-family:"Russo One",sans-serif;font-weight:400;font-size:28px}.nominado .motivo{color:var(--amarillo);font-weight:700;text-align:center;min-height:40px}.nominado .linea{align-self:stretch}.nominado button{width:100%}.vacio-nom{border-style:dashed;border-color:var(--gris);justify-content:center;min-height:300px}.bloque-duelos{margin-top:12px;border:2px solid #44445F;border-radius:16px;overflow:hidden}.cabeza-duelos{display:flex;justify-content:space-between;padding:10px 14px;background:#1D1D38;font-family:"Russo One",sans-serif}.lista-duelos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:10px}.duelo-fila{display:grid;grid-template-columns:1fr 34px 1fr;align-items:center;gap:6px}.duelo-fila i{text-align:center;color:var(--gris);font-size:13px}.lado-duelo{display:flex;align-items:center;gap:8px;padding:6px 10px;border:2px solid;border-radius:12px;opacity:.75}.lado-duelo.gano{opacity:1;font-weight:700}.lado-duelo .avatar{width:28px;height:28px;font-size:11px}@media (max-width:900px){.nominados{grid-template-columns:1fr}.lista-duelos{grid-template-columns:1fr}}.cementerio{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));align-items:end;gap:22px;padding:40px 20px;border-radius:24px;border:2px solid #44445F;background:linear-gradient(180deg,#0B0B18 0%,#15152A 55%,#3A3A55 100%)}.lapida{display:flex;flex-direction:column;align-items:center;gap:6px;padding:22px 10px 16px;border:3px solid;border-radius:90px 90px 8px 8px;background:linear-gradient(180deg,#2C2C40,#15152A);color:var(--letra);text-decoration:none;box-shadow:0 10px 30px #9CA3AF44}.lapida:hover{transform:translateY(-4px)}.lapida b{font-family:"Russo One",sans-serif;font-weight:400;font-size:22px}.piedra{font-size:42px}.campeon{display:flex;flex-direction:column;align-items:center;gap:8px;padding:18px;border:3px solid var(--amarillo);border-radius:20px;background:var(--tarjeta);color:var(--letra);text-decoration:none;box-shadow:0 0 22px #FFD23F55}.campeon strong{font-family:"Russo One",sans-serif;font-weight:400;font-size:28px}.campeon.vacante{border-style:dashed;box-shadow:none;opacity:.6}.cartas.cuatro{grid-template-columns:repeat(3,minmax(0,1fr))}@media (max-width:800px){.cartas.cuatro{grid-template-columns:repeat(2,minmax(0,1fr))}}#app>a.atras{align-self:flex-start;display:inline-flex;align-items:center;gap:8px;padding:10px 20px;border:2px solid var(--cian);border-radius:999px;background:var(--tarjeta);box-shadow:0 0 14px #3DF5FF55;font-family:"Russo One",sans-serif;font-weight:400}#app>a.atras:hover{background:var(--cian);color:var(--fondo)}.menu{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:12px}.menu>*{min-height:64px;width:100%}.filtros{display:flex;flex-direction:column;gap:10px;padding:14px;border:2px solid #44445F;border-radius:18px;background:var(--tarjeta)}.filtros .fila{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:10px}@media (max-width:800px){.menu{grid-auto-flow:row;grid-template-columns:repeat(2,minmax(0,1fr))}}#app{width:100%;max-width:1840px}.dias{grid-template-columns:repeat(6,minmax(0,1fr))}@media (max-width:1100px){.dias{grid-template-columns:repeat(3,minmax(0,1fr))}}.dia .btn{width:100%;padding:0 8px}.equipos{display:flex;flex-direction:column;gap:14px}.atletas{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}.cartas{grid-template-columns:repeat(5,minmax(0,1fr))}@media (max-width:900px){.atletas{grid-template-columns:repeat(2,minmax(0,1fr))}}.atleta{display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 8px;border:2px solid;border-radius:16px;background:var(--fondo)}.atleta input[type=text]{width:100%;text-align:center;font-family:"Russo One",sans-serif;border-width:1px;border-color:#44445F;height:38px}.linea{align-self:stretch;text-align:center;font-size:14px;padding-top:5px;border-top:1px solid #2C2C48}.atleta.fuera{border-color:#55556E!important;filter:grayscale(1);opacity:.6}.avatar{display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:50%;font-family:"Russo One",sans-serif;font-size:13px;vertical-align:middle;align-self:center}.avatar.grande{width:54px;height:54px;font-size:19px}.completa table{font-size:13px;white-space:nowrap}.completa th,.completa td{padding:8px 6px}.completa th:nth-child(2),.completa td:nth-child(2){text-align:left}.escenario{min-height:230px;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:10px;border:3px solid var(--cian);border-radius:22px;background:var(--tarjeta);padding:14px}.versus{display:grid;grid-template-columns:1fr 50px 1fr;gap:12px;align-items:center;text-align:center;width:100%}.versus .gran{min-height:130px;flex-direction:column;border-width:4px;font-family:"Russo One",sans-serif;font-size:34px}.gran .vidas{color:#FF3D71;font-size:22px}.escenario .reel{border:0}summary{cursor:pointer;font-weight:700}.podio{display:flex;justify-content:center;align-items:flex-end;gap:16px;flex-wrap:wrap}.podio>div{width:260px;border:3px solid;border-radius:20px;background:var(--tarjeta);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;font-family:"Russo One",sans-serif;font-size:22px}.podio small{font-size:14px}.ancho{overflow-x:auto}table{width:100%}th,td{padding:10px;text-align:center}#sonido{position:fixed;right:16px;bottom:16px;z-index:5}.confeti{position:fixed;top:-12px;width:10px;height:16px;pointer-events:none;animation:caer 2.6s linear forwards}@keyframes caer{to{transform:translateY(105vh) rotate(720deg)}}@media (prefers-reduced-motion:reduce){.confeti{display:none}}';
   document.head.appendChild(estilo);
   // icono propio para la pestaña del navegador
   const icono = document.createElement('link');
@@ -1311,13 +1375,26 @@
   document.body.appendChild(botonSonido);
 
   // ---------- navegación ----------
-  function pintar() { dibujar(); celebrar(); }
+  // Reparte las tarjetas en filas iguales (10 = 5 y 5, 8 = 4 y 4) aprovechando todo el ancho
+  function balancear() {
+    [['.cartas:not(.cuatro)', 190], ['.atletas', 170], ['.cementerio', 170]].forEach(function (g) {
+      app.querySelectorAll(g[0]).forEach(function (el) {
+        const n = el.children.length;
+        if (!n) return;
+        const max = Math.max(1, Math.floor((el.clientWidth + 12) / (g[1] + 12))), filas = Math.ceil(n / max);
+        el.style.gridTemplateColumns = 'repeat(' + Math.ceil(n / filas) + ', minmax(0, 1fr))';
+      });
+    });
+  }
+  window.addEventListener('resize', balancear);
+  function pintar() { dibujar(); balancear(); celebrar(); }
   function dibujar() {
     const ruta = location.hash.replace(/^#\/?/, '').split('/');
     if (ruta[0] !== 'atleta' && location.hash) origen = location.hash;
     if (ruta[0] === 'general') app.innerHTML = pintarGeneral();
     else if (ruta[0] === 'fama') app.innerHTML = pintarFama();
     else if (ruta[0] === 'cara') app.innerHTML = pintarCara();
+    else if (ruta[0] === 'temporada' && ruta[2] === 'todos') app.innerHTML = pintarTodos(ruta[1]);
     else if (ruta[0] === 'temporada' && ruta[2] === 'cementerio') app.innerHTML = pintarCementerio(ruta[1]);
     else if (ruta[0] === 'atleta') app.innerHTML = pintarAtleta(ruta[1], ruta[2]);
     else if (ruta[0] === 'nueva') { if (!borrador || borrador.tipo) borrador = nuevoBorrador(); app.innerHTML = pintarNueva(); }
@@ -1407,6 +1484,7 @@
     else if (accion === 'tksortear') { const d = el.dataset.dia; iniciarSorteo('tk', function (t) { sortearBlindaje(semanaHabilitada(t).juegos[d + '-tk' + ramaSel]); }, ramaSel); return; }
     else if (accion.indexOf('tk') === 0) { const t = temporadaActual(); accionToken(t, semanaHabilitada(t), accion, el); guardar(); }
     else if (accion === 'deshacerEq') { deshacerEquipo(semanaHabilitada(temporadaActual()), el.dataset.juego); guardar(); }
+    else if (accion === 'carair') { const t = temporadaActual(); cara.t = t.id; cara.a = el.dataset.a; cara.b = el.dataset.b; }
     else if (accion === 'caratemp') { cara.t = v; cara.a = ''; cara.b = ''; }
     else if (accion === 'nomabrir') seleccion.abierto = String(seleccion.abierto) === v ? null : v;
     else if (accion === 'nomelegir') { seleccion['nom' + el.dataset.slot] = id; seleccion.abierto = null; }
