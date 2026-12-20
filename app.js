@@ -121,7 +121,7 @@
       '<div class="fila"><b>Sumar participante</b><input type="text" data-campo="nuevo" placeholder="Nombre" value="' + esc(borrador.nuevo) + '">' + ramas + equipos + '<button class="principal" data-accion="sumar">+ Agregar</button></div>' +
       (mensaje ? '<div class="aviso">' + esc(mensaje) + '</div>' : '') +
       '<div class="equipos">' + cols + '</div>' +
-      '<div class="menu">' + [['cronograma', '🗓️ Cronograma'], ['competencias', '⚔️ Competencias'], ['resumen', '📋 Resúmenes'], ['todos', '🕸️ Todos contra todos'], ['metas', '🎯 Metas'], ['cementerio', '🪦 Cementerio']].map(function (x) { return '<a class="btn principal" href="#/temporada/' + t.id + '/' + x[0] + '">' + x[1] + '</a>'; }).join('') +
+      '<div class="menu">' + [['#/general', '🏅 Salón general'], ['cronograma', '🗓️ Cronograma'], ['competencias', '⚔️ Competencias'], ['resumen', '📋 Resúmenes'], ['todos', '🕸️ Todos contra todos'], ['metas', '🎯 Metas'], ['graficas', '📈 Gráficas'], ['guerra', '🆚 Guerra de equipos'], ['historia', '📖 Historia'], ['cementerio', '🪦 Cementerio']].map(function (x) { return '<a class="btn principal" href="' + (x[0].charAt(0) === '#' ? x[0] : '#/temporada/' + t.id + '/' + x[0]) + '">' + x[1] + '</a>'; }).join('') +
       (t.etapa || etapaLista(t) ? '<a class="btn principal" href="#/temporada/' + t.id + '/etapa">🛡️ Etapa individual</a>' : '<button class="principal" disabled>🔒 Etapa individual</button>') + '</div>' +
       (t.etapa || etapaLista(t) ? '' : '<div class="aviso">' + faltaEtapa(t) + '</div>') +
       '<div class="fila"><button class="discreto" data-accion="corr">' + (corrAbierto ? '✖ Cerrar corrección' : '🔧 Corregir participantes') + '</button></div>' +
@@ -188,8 +188,8 @@
       if (i === 4 && w.eventos[4] === 'super2' && zona) nota = 'Primer equipo en llegar a 10. Con zona de riesgo no hay tercera supervivencia.';
       const tipo = tipoEvento(w.eventos[i], n, z);
       tipos.push(tipo);
-      return tarjetaDia(dia, e, nota, z ? '' : '<button data-accion="cambiar" data-dia="' + i + '">Cambiar evento</button>', tipo);
-    }).join('') + tarjetaDia('Domingo', ['❤️', 'Duelo de eliminación', 'Entre 3 nominados a 5 vidas (en la etapa individual, 2 nominados a 7). No cuenta para efectividad.', '#D5124F'], null, '', 'Individual');
+      return tarjetaDia(dia, e, nota, z ? '' : '<button data-accion="cambiar" data-dia="' + i + '">Cambiar evento</button>', tipo, resultadoDia(t, w, n, i));
+    }).join('') + tarjetaDia('Domingo', ['❤️', 'Duelo de eliminación', 'Entre 3 nominados a 5 vidas (en la etapa individual, 2 nominados a 7). No cuenta para efectividad.', '#D5124F'], null, '', 'Individual', domingoRes(t, w));
     tipos.push('Individual');
     const nEq = tipos.filter(function (x) { return x === 'Equipo'; }).length, nInd = tipos.filter(function (x) { return x === 'Individual'; }).length;
     const mezcla = '<div class="aviso ' + (nEq && nInd ? 'ok' : 'mal') + '">Esta semana: ' + nEq + ' de equipo y ' + nInd + ' individuales' + (nEq && nInd ? ' ✔ mezclada' : ' · falta mezclar equipo con individual') + '</div>';
@@ -213,9 +213,51 @@
       '<div class="aviso">Al habilitar una semana, solo sus eventos estarán disponibles para jugar.</div>';
   }
 
-  function tarjetaDia(dia, e, nota, boton, tipo) {
-    return '<div class="dia" style="border-color:' + e[3] + ';box-shadow:0 0 22px ' + e[3] + '66"><div class="titulo">' + dia + '</div><div class="icono">' + e[0] + '</div>' +
-      '<div class="titulo" style="color:' + e[3] + '">' + e[1] + '</div>' + (tipo ? '<span class="tipo ' + (tipo === 'Equipo' ? 'tipo-eq' : 'tipo-ind') + '">' + tipo + '</span>' : '') + '<p>' + (nota === null ? e[2] : nota) + '</p>' + boton + '</div>';
+  // Resultado de un día: terminada / en curso / por jugar, con lo que se ganó
+  function resultadoDia(t, w, n, i) {
+    const c = t.equipos, partes = []; let falta = false;
+    const ram = function (r) { return r === 'H' ? '🏃‍♂️ ' : '🏃‍♀️ '; };
+    const nm = function (id) { return esc(persona(t, id).nombre); };
+    const zona = i === 0 && hayZona(w), mi = modoDia(w, i, n);
+    if (w.eventos[i] === 'libre' && !zona) return null;
+    if (esTokenDia(t, w, i)) {
+      ['H', 'M'].forEach(function (r) {
+        const a = aspirantes(t, r), j = w.juegos && w.juegos[i + '-tk' + r];
+        if (a.lista.length === 1) partes.push({ txt: ram(r) + '🛡️ ' + nm(a.lista[0].id) });
+        else if (j && j.ganador) partes.push({ txt: ram(r) + '🛡️ ' + nm(j.ganador) });
+        else falta = true;
+      });
+    } else if (esRutaEq(w, i, n)) {
+      ['H', 'M'].forEach(function (r) {
+        const j = juegoRuta(w, i, r, false);
+        if (j && j.ganador !== null) { const p = puntos(j, [0, 0]); partes.push({ txt: ram(r) + esc(c[j.ganador].nombre.toUpperCase()) + ' ' + Math.max(p[0], p[1]) + '-' + Math.min(p[0], p[1]), color: c[j.ganador].color }); }
+        else falta = true;
+      });
+    } else if (mi) {
+      const ramas = ramasDe(mi, w);
+      ramas.forEach(function (r) {
+        const st = estadoInd(w, i, r, false), res = st && resultadoInd(t, mi, r, st);
+        if (res) partes.push({ txt: (ramas.length > 1 ? ram(r) : '') + esc(res) }); else falta = true;
+      });
+    } else if (JUGABLES.indexOf(w.eventos[i]) >= 0) {
+      const j = w.juegos && w.juegos[i];
+      if (j && j.ganador !== null) { const p = puntos(j, iniciales(w, i)); partes.push({ txt: '🏆 ' + esc(c[j.ganador].nombre.toUpperCase()) + ' ' + Math.max(p[0], p[1]) + '-' + Math.min(p[0], p[1]), color: c[j.ganador].color }); }
+      else falta = true;
+    } else return null;
+    const empezo = partes.length > 0 || Object.keys(w.juegos || {}).some(function (k) { return String(k).split('-')[0] === String(i); });
+    return { estado: partes.length && !falta ? 'terminada' : empezo ? 'curso' : 'pendiente', partes: partes };
+  }
+
+  function tarjetaDia(dia, e, nota, boton, tipo, res) {
+    const estado = res ? res.estado : '';
+    const cinta = res ? '<div class="cinta-dia ' + estado + '">' + (estado === 'terminada' ? '✔ TERMINADA' : estado === 'curso' ? '⏳ EN CURSO' : 'POR JUGAR') + '</div>' : '';
+    const cuerpo = res && res.partes.length ? '<div class="resultados">' + res.partes.map(function (p) { return '<div class="res-dia" style="' + (p.color ? 'background:' + p.color : '') + '">' + p.txt + '</div>'; }).join('') + '</div>' : '<p>' + (nota === null ? e[2] : nota) + '</p>';
+    return '<div class="dia' + (estado ? ' dia-' + estado : '') + '" style="border-color:' + (estado === 'pendiente' ? '#44445F' : e[3]) + ';box-shadow:0 0 22px ' + (estado === 'pendiente' ? 'transparent' : e[3] + '66') + '">' + cinta + '<div class="titulo">' + dia + '</div><div class="icono">' + e[0] + '</div>' +
+      '<div class="titulo" style="color:' + e[3] + '">' + e[1] + '</div>' + (tipo ? '<span class="tipo ' + (tipo === 'Equipo' ? 'tipo-eq' : 'tipo-ind') + '">' + tipo + '</span>' : '') + cuerpo + boton + '</div>';
+  }
+  function domingoRes(t, w) {
+    if (w.elim && w.elim.fuera) return { estado: 'terminada', partes: [{ txt: '💔 ' + esc(persona(t, w.elim.fuera).nombre) + ' eliminado' }] };
+    return { estado: w.nominados ? 'curso' : 'pendiente', partes: [] };
   }
 
   // ---------- competencias ----------
@@ -837,14 +879,14 @@
       else if (rutaEq) {
         const hechas = ['H', 'M'].map(function (r) { return juegoRuta(w, i, r, false); });
         const todo = hechas.every(function (x) { return x && x.ganador !== null; });
-        boton = '<a class="btn principal" href="#/temporada/' + t.id + '/competencias/' + i + '">' + (todo ? '✔ Terminada' : hechas.some(Boolean) ? 'Continuar' : 'Jugar') + '</a>';
+        boton = '<a class="btn principal" href="#/temporada/' + t.id + '/competencias/' + i + '">' + (todo ? '👁️ Ver' : hechas.some(Boolean) ? 'Continuar' : 'Jugar') + '</a>';
       }
-      else if (mi) boton = '<a class="btn principal" href="#/temporada/' + t.id + '/competencias/' + i + '">' + (listo ? '✔ Terminada' : 'Jugar') + '</a>';
-      else if (!z && JUGABLES.indexOf(clave) >= 0) boton = '<a class="btn principal" href="#/temporada/' + t.id + '/competencias/' + i + '">' + (j && j.ganador !== null ? '✔ Gana ' + esc(t.equipos[j.ganador].nombre) : j ? 'Continuar' : 'Jugar') + '</a>';
+      else if (mi) boton = '<a class="btn principal" href="#/temporada/' + t.id + '/competencias/' + i + '">' + (listo ? '👁️ Ver' : 'Jugar') + '</a>';
+      else if (!z && JUGABLES.indexOf(clave) >= 0) boton = '<a class="btn principal" href="#/temporada/' + t.id + '/competencias/' + i + '">' + (j && j.ganador !== null ? '👁️ Ver' : j ? 'Continuar' : 'Jugar') + '</a>';
       if (i === 4 && (hayTercera(w) || (w.juegos && w.juegos.s3))) boton += '<a class="btn" href="#/temporada/' + t.id + '/competencias/s3">🔥 Tercera</a>';
-      return tarjetaDia(dia, e, e[2], boton, tipoEvento(clave, n, z));
+      return tarjetaDia(dia, e, e[2], boton, tipoEvento(clave, n, z), resultadoDia(t, w, n, i));
     }).join('');
-    return atras + '<div class="aviso">Semana ' + n + ' en juego</div>' + avisoTokens(t, w) + '<div class="dias">' + dias + tarjetaDia('Domingo', ['💔', 'Eliminación', 'Se nominan 3 y uno sale de la competencia.', '#C77DFF'], null, '<a class="btn principal" href="#/temporada/' + t.id + '/competencias/elim">' + (w.elim && w.elim.fuera ? '✔ Terminada' : w.nominados ? 'Continuar' : 'Nominar') + '</a>', 'Individual') + '</div>';
+    return atras + '<div class="aviso">Semana ' + n + ' en juego</div>' + avisoTokens(t, w) + '<div class="dias">' + dias + tarjetaDia('Domingo', ['💔', 'Eliminación', 'Se nominan 3 y uno sale de la competencia.', '#C77DFF'], null, '<a class="btn principal" href="#/temporada/' + t.id + '/competencias/elim">' + (w.elim && w.elim.fuera ? '👁️ Ver' : w.nominados ? 'Continuar' : 'Nominar') + '</a>', 'Individual', domingoRes(t, w)) + '</div>';
   }
 
   // Victorias de cada persona en las rondas normales de este juego
@@ -1118,11 +1160,12 @@
     const lista = records.length ? '<h2>🏆 Récords semanales</h2><div class="ancho"><table><tr><th>Temporada</th><th>Semana</th><th>Rama</th><th>Atleta</th><th>Efectividad</th></tr>' + records.map(function (x) {
       return eq(x.t.equipos[persona(x.t, x.ids[0]).equipo].color) + '<td>' + esc(x.t.nombre) + '</td><td>' + x.semana + '</td><td>' + (x.rama === 'H' ? '🏃‍♂️ Varonil' : '🏃‍♀️ Femenil') + '</td><td>' + x.ids.map(function (i) { return avatar(x.t, persona(x.t, i)) + ' ' + esc(persona(x.t, i).nombre); }).join(' · ') + '</td><td>' + barra(x.valor, 100) + '</td></tr>';
     }).join('') + '</table></div>' : '';
-    return '<a class="atras" href="#/">← Inicio</a><h1>SALÓN GENERAL</h1>' + '<div class="filtros">' + chips('temp', [['T', 'Todas las temporadas']].concat(datos.temporadas.map(function (t) { return [t.id, t.nombre]; }))) +
+    return (anterior.indexOf('#/temporada') === 0 ? '<a class="atras" href="' + anterior + '">← Volver a la temporada</a>' : '<a class="atras" href="#/">← Inicio</a>') + '<h1>SALÓN GENERAL</h1>' + '<div class="filtros">' + chips('temp', [['T', 'Todas las temporadas']].concat(datos.temporadas.map(function (t) { return [t.id, t.nombre]; }))) +
       chips('rama', [['T', 'Todos'], ['H', 'Hombres'], ['M', 'Mujeres']]) + chips('ord', ['Efectividad', 'Victorias', 'Carreras', 'Récords', 'Medallas', 'Tokens'].map(function (o) { return [o, o]; })) + '</div>' +
       (filas.length ? podio + tabla + lista : '<div class="vacio">Todavía no hay duelos anotados.</div>');
   }
 
+  let anterior = '#/', actualRuta = '';
   let origen = '#/general';   // última pantalla antes de abrir una ficha
   function volver() { return '<a class="atras" href="' + origen + '">← ' + (origen.indexOf('#/temporada') === 0 ? 'Volver a la temporada' : 'Volver al Salón general') + '</a>'; }
 
@@ -1420,9 +1463,109 @@
       (gente.length ? '<div class="metas">' + tarjetas + '</div>' : '<div class="vacio">Todavía no hay participantes.</div>');
   }
 
+  // ----- gráficas, guerra de equipos e historia -----
+  const graf = { modo: 'acum', sel: [] };
+  const PALETA = ['#FFD23F', '#7CF29C', '#C77DFF', '#FF9A4D', '#3DF5FF', '#FF6B93'];
+
+  function pintarGraficas(id) {
+    const t = datos.temporadas.find(function (x) { return x.id === id; });
+    if (!t) return '<a class="atras" href="#/">← Inicio</a><div class="vacio">No encontré esa temporada.</div>';
+    const atras = '<a class="atras" href="#/temporada/' + t.id + '">← ' + esc(t.nombre) + '</a><h1>📈 GRÁFICAS</h1>';
+    const per = periodos(t).filter(function (x) { return Object.keys(marcas([x])).length; });
+    if (!per.length) return atras + '<div class="vacio">Todavía no hay duelos para graficar.</div>';
+    const corto = function (nombre) { return nombre.replace('Semana ', 'S').replace('Etapa individual ', 'E').replace('Gran final', 'Final'); };
+    const datosPer = per.map(function (x, k) { return graf.modo === 'acum' ? marcas(per.slice(0, k + 1)) : marcas([x]); });
+    const punto = function (m, ids) { let v = 0, n = 0; ids.forEach(function (i) { if (m[i]) { v += m[i].v; n += m[i].n; } }); return n ? 100 * v / n : null; };
+    const W = 1000, H = 380, L = 56, R = 24, T = 24, B = 56, ancho = W - L - R, alto = H - T - B;
+    const X = function (k) { return L + (per.length === 1 ? ancho / 2 : ancho * k / (per.length - 1)); }, Y = function (p) { return T + alto * (1 - p / 100); };
+    const lineas = [];
+    t.equipos.forEach(function (e, ei) { lineas.push({ nombre: 'Equipo ' + e.nombre, color: e.color, ancho: 5, vals: datosPer.map(function (m) { return punto(m, t.participantes.filter(function (p) { return p.equipo === ei; }).map(function (p) { return p.id; })); }) }); });
+    graf.sel.forEach(function (id, k) { lineas.push({ nombre: persona(t, id).nombre, color: PALETA[k % PALETA.length], ancho: 3, vals: datosPer.map(function (m) { return punto(m, [id]); }), punteada: true }); });
+    let svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" class="grafica" role="img" aria-label="Efectividad por semana">';
+    [0, 25, 50, 75, 100].forEach(function (p) { svg += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + Y(p) + '" y2="' + Y(p) + '" stroke="#33334F" stroke-width="1"/><text x="' + (L - 10) + '" y="' + (Y(p) + 5) + '" fill="#9CA3AF" font-size="15" text-anchor="end">' + p + '%</text>'; });
+    per.forEach(function (x, k) { svg += '<text x="' + X(k) + '" y="' + (H - 22) + '" fill="#B8B8CC" font-size="15" text-anchor="middle">' + corto(x.nombre) + '</text>'; });
+    lineas.forEach(function (l) {
+      let tramo = [];
+      const cierra = function () { if (tramo.length > 1) svg += '<polyline fill="none" stroke="' + l.color + '" stroke-width="' + l.ancho + '"' + (l.punteada ? ' stroke-dasharray="8 5"' : '') + ' stroke-linecap="round" stroke-linejoin="round" points="' + tramo.join(' ') + '"/>'; tramo = []; };
+      l.vals.forEach(function (v, k) { if (v === null) cierra(); else tramo.push(X(k) + ',' + Y(v)); });
+      cierra();
+      l.vals.forEach(function (v, k) { if (v !== null) svg += '<circle cx="' + X(k) + '" cy="' + Y(v) + '" r="' + (l.ancho + 1) + '" fill="' + l.color + '"><title>' + esc(l.nombre) + ' · ' + corto(per[k].nombre) + ': ' + v.toFixed(1) + '%</title></circle>'; });
+    });
+    svg += '</svg>';
+    const leyenda = '<div class="leyenda">' + lineas.map(function (l) { return '<span style="color:' + l.color + '">● ' + esc(l.nombre) + '</span>'; }).join('') + '</div>';
+    const fichas = t.equipos.map(function (e, ei) {
+      return '<div class="selector"><b style="color:' + e.color + '">' + esc(e.nombre) + '</b>' + t.participantes.filter(function (p) { return p.equipo === ei; }).sort(function (a, b) { return a.nombre.localeCompare(b.nombre); }).map(function (p) {
+        return '<button class="ficha' + (graf.sel.indexOf(p.id) >= 0 ? ' sel' : '') + '" style="border-color:' + e.color + '" data-accion="grafatl" data-id="' + p.id + '">' + esc(p.nombre) + '</button>';
+      }).join('') + '</div>';
+    }).join('');
+    return atras + '<div class="filtros"><div class="fila">' + [['acum', '📈 Acumulada de la temporada'], ['sem', '📆 Solo de cada semana']].map(function (x) { return '<button class="' + (graf.modo === x[0] ? 'activo' : '') + '" data-accion="filtro" data-grafico="1" data-clave="vista" data-valor="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div></div>' +
+      '<div class="aviso">Elige hasta 6 atletas para compararlos con los equipos.</div>' + '<div class="ronda">' + svg + leyenda + '</div>' + fichas;
+  }
+
+  function pintarGuerra(id) {
+    const t = datos.temporadas.find(function (x) { return x.id === id; });
+    if (!t) return '<a class="atras" href="#/">← Inicio</a><div class="vacio">No encontré esa temporada.</div>';
+    const atras = '<a class="atras" href="#/temporada/' + t.id + '">← ' + esc(t.nombre) + '</a><h1>🆚 GUERRA DE EQUIPOS</h1>';
+    const filas = resumenTemporada(t).filas, tot = [0, 1].map(function () { return { v: 0, n: 0, oro: 0, plata: 0, bronce: 0, trans: 0, tokens: 0, rec: 0, activos: 0, fuera: 0, juegos: 0 }; });
+    filas.forEach(function (a) {
+      const q = tot[a.p.equipo]; q.v += a.v; q.n += a.n; q.oro += a.oro; q.plata += a.plata; q.bronce += a.bronce; q.trans += a.tr; q.tokens += a.tokens; q.rec += a.rec;
+      if (a.p.eliminado || (t.etapa && t.etapa.fuera[a.p.id])) q.fuera++; else q.activos++;
+    });
+    periodos(t).forEach(function (x) { if (!x.semana) return; Object.values(x.juegos).forEach(function (j) { if (j.rondas && j.ganador !== null && j.ganador !== undefined) tot[j.ganador].juegos++; }); });
+    const c = t.equipos, pe = function (q) { return q.n ? 100 * q.v / q.n : 0; };
+    const fila = function (icono, titulo, a, b, formato, sinMejor) {
+      const total = (a + b) || 1, pa = Math.round(100 * a / total);
+      return '<div class="guerra-fila"><span class="gv ' + (!sinMejor && a > b ? 'mejor' : '') + '">' + (formato ? formato(a) : a) + '</span><div class="guerra-medio"><b>' + icono + ' ' + titulo + '</b><div class="dividida">' + (a + b ? '<i style="width:' + pa + '%;background:' + c[0].color + '"></i><i style="width:' + (100 - pa) + '%;background:' + c[1].color + '"></i>' : '<i style="width:100%;background:#44445F"></i>') + '</div></div><span class="gv ' + (!sinMejor && b > a ? 'mejor' : '') + '">' + (formato ? formato(b) : b) + '</span></div>';
+    };
+    const pct1 = function (v) { return v.toFixed(1) + '%'; };
+    const gana = tot[0].juegos === tot[1].juegos ? 'Van empatados en juegos de equipo' : 'Va arriba ' + esc(c[tot[0].juegos > tot[1].juegos ? 0 : 1].nombre) + ' en juegos de equipo';
+    return atras + '<div class="guerra-cab"><span style="color:' + c[0].color + '">🔥 ' + esc(c[0].nombre) + '</span><b>VS</b><span style="color:' + c[1].color + '">🛡️ ' + esc(c[1].nombre) + '</span></div><div class="aviso">' + gana + '</div>' +
+      '<div class="guerra">' + fila('🏆', 'Juegos de equipo ganados', tot[0].juegos, tot[1].juegos) + fila('📈', 'Efectividad', pe(tot[0]), pe(tot[1]), pct1) + fila('✅', 'Victorias', tot[0].v, tot[1].v) + fila('🏁', 'Carreras', tot[0].n, tot[1].n) +
+      fila('🥇', 'Oros', tot[0].oro, tot[1].oro) + fila('🥈', 'Platas', tot[0].plata, tot[1].plata) + fila('🥉', 'Bronces', tot[0].bronce, tot[1].bronce) + fila('🌟', 'Transferibles', tot[0].trans, tot[1].trans) + fila('⚡', 'Tokens', tot[0].tokens, tot[1].tokens) +
+      fila('🏅', 'Récords semanales', tot[0].rec, tot[1].rec) + fila('🧍', 'Siguen en competencia', tot[0].activos, tot[1].activos) + fila('💔', 'Eliminados', tot[0].fuera, tot[1].fuera, null, true) + '</div>';
+  }
+
+  function pintarHistoria(id) {
+    const t = datos.temporadas.find(function (x) { return x.id === id; });
+    if (!t) return '<a class="atras" href="#/">← Inicio</a><div class="vacio">No encontré esa temporada.</div>';
+    const atras = '<a class="atras" href="#/temporada/' + t.id + '">← ' + esc(t.nombre) + '</a><h1>📖 HISTORIA</h1><div class="aviso">' + esc(t.nombre) + '</div>';
+    const per = periodos(t).filter(function (x) { return Object.keys(marcas([x])).length || x.final; });
+    if (!per.length) return atras + '<div class="vacio">La historia empieza cuando se juegue el primer duelo.</div>';
+    const nom = function (i) { return esc(persona(t, i).nombre); };
+    const bloques = per.map(function (x) {
+      const n = periodos(t).indexOf(x), m = marcas([x]), chipsJ = [];
+      let cabeza = '';
+      if (x.semana) {
+        const w = x.semana, num = t.semanas.indexOf(w) + 1;
+        DIAS.forEach(function (d, i) {
+          const r = resultadoDia(t, w, num, i);
+          if (!r || r.estado === 'pendiente') return;
+          const zona = i === 0 && hayZona(w), e = infoEvento(zona ? 'x' : w.eventos[i], num, zona, w.riesgo[0]);
+          chipsJ.push('<div class="hito"><b>' + e[0] + ' ' + d + ' · ' + e[1] + '</b>' + (r.partes.length ? r.partes.map(function (p) { return '<span>' + p.txt + '</span>'; }).join('') : '<span>En curso</span>') + '</div>');
+        });
+        if (w.juegos && w.juegos.s3 && w.juegos.s3.ganador !== null) chipsJ.push('<div class="hito"><b>🔥 Tercera supervivencia</b><span>🏆 ' + esc(t.equipos[w.juegos.s3.ganador].nombre.toUpperCase()) + '</span></div>');
+        const dom = domingoRes(t, w); if (dom.estado === 'terminada') chipsJ.push('<div class="hito"><b>💔 Domingo · Eliminación</b><span>' + dom.partes[0].txt + '</span></div>');
+        if (x.cerrada) {
+          const ids = Object.keys(m), mejor = function (r) { const l = ids.filter(function (k) { return persona(t, k).rama === r; }); const mx = Math.max.apply(null, l.map(function (k) { return efec(m, k); })); return l.filter(function (k) { return efec(m, k) === mx; }).map(function (k) { return nom(k) + ' ' + pct(m, k); }).join(', ') || '—'; };
+          const gd = goldenDe(t, t.semanas.indexOf(w));
+          cabeza = '<div class="hito destacado"><b>🏆 Récords</b><span>🏃‍♂️ ' + mejor('H') + '</span><span>🏃‍♀️ ' + mejor('M') + '</span></div>' + (gd.length ? '<div class="hito destacado"><b>👑 Golden One para la semana ' + (num + 1) + '</b><span>' + gd.map(function (g) { return nom(g.id); }).join(', ') + '</span></div>' : '');
+        }
+      } else if (x.final) {
+        ['H', 'M'].forEach(function (r) { const f = t.etapa.final[r]; chipsJ.push('<div class="hito destacado"><b>' + (r === 'H' ? '🏆 Campeón' : '🏆 Campeona') + '</b><span>' + (f.gana ? nom(f.gana) : 'Por definirse') + '</span></div>'); });
+      } else {
+        x.juegos.forEach(function (j) {
+          const g = j.rama ? [].concat(j.gana || []) : j.fuera ? j.jug.filter(function (k) { return k !== j.fuera; }) : [];
+          chipsJ.push('<div class="hito"><b>' + (j.rama ? '🛡️ Blindaje ' + NOMBRE_RAMA[j.rama] : '💔 Duelo de eliminación') + '</b><span>' + (g.length ? g.map(nom).join(' · ') : 'En curso') + (j.fuera ? ' · sale ' + nom(j.fuera) : '') + '</span></div>');
+        });
+      }
+      return '<div class="semana-historia"><div class="punto-linea"></div><div class="ronda"><h2>' + x.nombre + '</h2>' + (x.cerrada ? '<span class="pil v">cerrada</span>' : '') + '<div class="hitos">' + cabeza + chipsJ.join('') + '</div></div></div>';
+    }).join('');
+    return atras + '<div class="linea-tiempo">' + bloques + '</div>';
+  }
+
   // ----- sonidos, confeti y estilos nuevos -----
   const estilo = document.createElement('style');
-  estilo.textContent = '.emo{display:inline-block;filter:drop-shadow(0 0 1px #fff) drop-shadow(0 0 4px rgba(255,255,255,.55))}button .emo.sp,.btn .emo.sp{margin-right:.35em}.accesos{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}.acceso{display:flex;flex-direction:column;align-items:center;gap:6px;padding:22px 10px;border:3px solid var(--cian);border-radius:20px;background:var(--tarjeta);color:var(--letra);text-decoration:none;text-align:center;box-shadow:0 0 18px #3DF5FF44}.acceso:hover{box-shadow:0 0 28px var(--cian);transform:translateY(-3px)}.icono-acceso{font-size:46px;line-height:1.1}.acceso b{font-family:"Russo One",sans-serif;font-weight:400;font-size:22px}.acceso small{color:var(--gris);font-size:14px}.subtitulo{color:var(--cian)}.tarjetas{grid-template-columns:repeat(4,minmax(0,1fr))}.dato-temp{font-size:15px}.respaldo{margin-top:12px;padding-top:12px;border-top:1px solid #2C2C48}.btn.discreto{min-height:34px;font-size:13px;opacity:.6;border-color:#44445F;background:transparent;color:var(--gris)}.btn.discreto:hover{opacity:1}@media (max-width:1100px){.accesos,.tarjetas{grid-template-columns:repeat(2,minmax(0,1fr))}}.metas{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}.meta-tarjeta{display:flex;flex-direction:column;gap:8px;padding:14px;border:3px solid;border-radius:18px;background:var(--tarjeta)}.cab-meta{display:flex;align-items:center;gap:10px}.cab-meta b{flex:1;font-family:"Russo One",sans-serif;font-weight:400;font-size:22px}.meta-tarjeta .barra .b{max-width:none}.insignias{display:flex;flex-wrap:wrap;gap:8px}button.meta{min-height:38px;padding:0 14px;border-radius:999px;font-size:15px}button.meta.logro{border-color:var(--verde);color:var(--verde);background:#1E5B3455}button.meta.activa{background:var(--verde);color:var(--fondo)}button.meta.bloq{border-color:#44445F;color:#8A8AA0;background:transparent}.detalle-meta{display:flex;flex-direction:column;gap:4px;padding:10px 12px;border-left:4px solid var(--verde);border-radius:10px;background:var(--fondo)}@media (max-width:1100px){.metas{grid-template-columns:repeat(2,minmax(0,1fr))}}button.discreto{min-height:34px;font-size:13px;opacity:.6;border-color:#44445F;background:transparent;color:var(--gris)}button.discreto:hover{opacity:1;box-shadow:none}.persona-corr{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 10px;border-radius:12px;background:var(--fondo)}.persona-corr b{min-width:140px}.persona-corr span{flex:1;color:var(--gris)}.parejas{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.pareja{display:grid;grid-template-columns:minmax(0,1fr) minmax(130px,1.2fr) minmax(0,1fr);align-items:center;gap:10px;padding:12px;border:2px solid #44445F;border-radius:16px;background:var(--tarjeta);color:var(--letra);text-decoration:none}.pareja:hover{border-color:var(--cian)}.pareja .lado-duelo{opacity:1}.marc{display:flex;justify-content:center;gap:6px}.dividida{display:flex;height:10px;border-radius:5px;overflow:hidden;margin:8px 0 4px;background:#2C2C48}.dividida i{display:block}.pcts{display:flex;justify-content:space-between;font-size:13px;font-weight:700}.matriz{border-spacing:3px}.matriz td{padding:6px 4px;min-width:42px;font-size:13px}.matriz .nombre-fila{text-align:left;white-space:nowrap;position:sticky;left:0}.matriz .celda.h1{background:#1E5B34;color:var(--verde);font-weight:700}.matriz .celda.h2{background:#4A4A1E;color:var(--amarillo);font-weight:700}.matriz .celda.h3{background:#5B1E34;color:#FF6B93;font-weight:700}.matriz .nada{color:#55556E}.matriz .diag{background:#0B0B18;border:1px dashed #33334F}@media (max-width:1100px){.parejas{grid-template-columns:1fr}}table{border-collapse:separate;border-spacing:0 6px;background:transparent}th{color:var(--cian);font-family:"Russo One",sans-serif;font-weight:400;border-bottom:0}td,th{border-bottom:0}td{background:var(--tarjeta)}tr.fila-eq td:first-child{border-left:6px solid var(--eq);border-radius:12px 0 0 12px}tr.fila-eq td:last-child{border-radius:0 12px 12px 0}tr.fila-eq:hover td{background:#1F1F3C}.pil{display:inline-block;min-width:30px;padding:2px 10px;border-radius:999px;font-weight:700}.pil.c{background:#1E3D5B;color:var(--cian)}.pil.v{background:#1E5B34;color:var(--verde)}.pil.d{background:#5B1E34;color:#FF6B93}.barra{display:flex;align-items:center;justify-content:center;gap:8px}.barra .b{flex:1;min-width:70px;max-width:140px;height:9px;border-radius:5px;background:#2C2C48;overflow:hidden}.barra .b i{display:block;height:100%;background:linear-gradient(90deg,var(--cian),var(--verde))}td.mejor{color:var(--cian);font-weight:700;font-size:1.15em}.nominados{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}.nominado{display:flex;flex-direction:column;align-items:center;gap:8px;padding:18px 14px;border:3px solid;border-radius:20px;background:var(--tarjeta)}.nominado strong{font-family:"Russo One",sans-serif;font-weight:400;font-size:28px}.nominado .motivo{color:var(--amarillo);font-weight:700;text-align:center;min-height:40px}.nominado .linea{align-self:stretch}.nominado button{width:100%}.vacio-nom{border-style:dashed;border-color:var(--gris);justify-content:center;min-height:300px}.bloque-duelos{margin-top:12px;border:2px solid #44445F;border-radius:16px;overflow:hidden}.cabeza-duelos{display:flex;justify-content:space-between;padding:10px 14px;background:#1D1D38;font-family:"Russo One",sans-serif}.lista-duelos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:10px}.duelo-fila{display:grid;grid-template-columns:1fr 34px 1fr;align-items:center;gap:6px}.duelo-fila i{text-align:center;color:var(--gris);font-size:13px}.lado-duelo{display:flex;align-items:center;gap:8px;padding:6px 10px;border:2px solid;border-radius:12px;opacity:.75}.lado-duelo.gano{opacity:1;font-weight:700}.lado-duelo .avatar{width:28px;height:28px;font-size:11px}@media (max-width:900px){.nominados{grid-template-columns:1fr}.lista-duelos{grid-template-columns:1fr}}.cementerio{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));align-items:end;gap:22px;padding:40px 20px;border-radius:24px;border:2px solid #44445F;background:linear-gradient(180deg,#0B0B18 0%,#15152A 55%,#3A3A55 100%)}.lapida{display:flex;flex-direction:column;align-items:center;gap:6px;padding:22px 10px 16px;border:3px solid;border-radius:90px 90px 8px 8px;background:linear-gradient(180deg,#2C2C40,#15152A);color:var(--letra);text-decoration:none;box-shadow:0 10px 30px #9CA3AF44}.lapida:hover{transform:translateY(-4px)}.lapida b{font-family:"Russo One",sans-serif;font-weight:400;font-size:22px}.piedra{font-size:42px}.campeon{display:flex;flex-direction:column;align-items:center;gap:8px;padding:18px;border:3px solid var(--amarillo);border-radius:20px;background:var(--tarjeta);color:var(--letra);text-decoration:none;box-shadow:0 0 22px #FFD23F55}.campeon strong{font-family:"Russo One",sans-serif;font-weight:400;font-size:28px}.campeon.vacante{border-style:dashed;box-shadow:none;opacity:.6}.cartas.cuatro{grid-template-columns:repeat(3,minmax(0,1fr))}@media (max-width:800px){.cartas.cuatro{grid-template-columns:repeat(2,minmax(0,1fr))}}#app>a.atras{align-self:flex-start;display:inline-flex;align-items:center;gap:8px;padding:10px 20px;border:2px solid var(--cian);border-radius:999px;background:var(--tarjeta);box-shadow:0 0 14px #3DF5FF55;font-family:"Russo One",sans-serif;font-weight:400}#app>a.atras:hover{background:var(--cian);color:var(--fondo)}.menu{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px}.menu>*{white-space:nowrap}#app{padding-bottom:90px}.menu>*{min-height:64px;width:100%}.filtros{display:flex;flex-direction:column;gap:10px;padding:14px;border:2px solid #44445F;border-radius:18px;background:var(--tarjeta)}.filtros .fila{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:10px}@media (max-width:800px){.menu{grid-template-columns:repeat(2,minmax(0,1fr))}}#app{width:100%;max-width:1840px}.dias{grid-template-columns:repeat(6,minmax(0,1fr))}@media (max-width:1100px){.dias{grid-template-columns:repeat(3,minmax(0,1fr))}}.dia .btn{width:100%;padding:0 8px}.equipos{display:flex;flex-direction:column;gap:14px}.atletas{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}.cartas{grid-template-columns:repeat(5,minmax(0,1fr))}@media (max-width:900px){.atletas{grid-template-columns:repeat(2,minmax(0,1fr))}}.atleta{display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 8px;border:2px solid;border-radius:16px;background:var(--fondo)}.atleta input[type=text]{width:100%;text-align:center;font-family:"Russo One",sans-serif;border-width:1px;border-color:#44445F;height:38px}.linea{align-self:stretch;text-align:center;font-size:14px;padding-top:5px;border-top:1px solid #2C2C48}.atleta.fuera{border-color:#55556E!important;filter:grayscale(1);opacity:.6}.avatar{display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:50%;font-family:"Russo One",sans-serif;font-size:13px;vertical-align:middle;align-self:center}.avatar.grande{width:54px;height:54px;font-size:19px}.completa table{font-size:13px;white-space:nowrap}.completa th,.completa td{padding:8px 6px}.completa th:nth-child(2),.completa td:nth-child(2){text-align:left}.escenario{min-height:230px;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:10px;border:3px solid var(--cian);border-radius:22px;background:var(--tarjeta);padding:14px}.versus{display:grid;grid-template-columns:1fr 50px 1fr;gap:12px;align-items:center;text-align:center;width:100%}.versus .gran{min-height:130px;flex-direction:column;border-width:4px;font-family:"Russo One",sans-serif;font-size:34px}.gran .vidas{color:#FF3D71;font-size:22px}.escenario .reel{border:0}summary{cursor:pointer;font-weight:700}.podio{display:flex;justify-content:center;align-items:flex-end;gap:16px;flex-wrap:wrap}.podio>div{width:260px;border:3px solid;border-radius:20px;background:var(--tarjeta);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;font-family:"Russo One",sans-serif;font-size:22px}.podio small{font-size:14px}.ancho{overflow-x:auto}table{width:100%}th,td{padding:10px;text-align:center}#sonido{position:fixed;right:16px;bottom:16px;z-index:5}.confeti{position:fixed;top:-12px;width:10px;height:16px;pointer-events:none;animation:caer 2.6s linear forwards}@keyframes caer{to{transform:translateY(105vh) rotate(720deg)}}@media (prefers-reduced-motion:reduce){.confeti{display:none}}';
+  estilo.textContent = '.cinta-dia{align-self:stretch;margin:-14px -10px 2px;padding:5px;border-radius:15px 15px 0 0;font-size:12px;font-weight:700;letter-spacing:.5px}.cinta-dia.terminada{background:#1E5B34;color:#7CF29C}.cinta-dia.curso{background:#5B4A1E;color:var(--amarillo)}.cinta-dia.pendiente{background:#2C2C48;color:#B8B8CC}.dia-pendiente{opacity:.6}.resultados{display:flex;flex-direction:column;gap:6px;align-self:stretch;flex:1;justify-content:center}.res-dia{padding:10px 6px;border-radius:12px;background:#1E3D5B;font-family:"Russo One",sans-serif;font-size:19px;line-height:1.25;min-height:52px;display:flex;align-items:center;justify-content:center}.grafica{width:100%;height:auto}.leyenda{display:flex;gap:16px;flex-wrap:wrap;justify-content:center;font-weight:700;padding-top:6px}.guerra-cab{display:grid;grid-template-columns:1fr 80px 1fr;align-items:center;text-align:center;font-family:"Russo One",sans-serif;font-size:40px}.guerra-cab b{font-weight:400;color:var(--gris);font-size:26px}.guerra{display:flex;flex-direction:column;gap:8px}.guerra-fila{display:grid;grid-template-columns:140px 1fr 140px;align-items:center;gap:14px;padding:10px 16px;border-radius:14px;background:var(--tarjeta)}.guerra-medio{text-align:center}.gv{font-family:"Russo One",sans-serif;font-size:26px;text-align:center}.gv.mejor{color:var(--cian);text-shadow:0 0 12px var(--cian)}.linea-tiempo{display:flex;flex-direction:column;gap:14px;border-left:4px solid var(--cian);margin-left:14px;padding-left:22px}.semana-historia{position:relative}.punto-linea{position:absolute;left:-34px;top:22px;width:18px;height:18px;border-radius:50%;background:var(--cian);box-shadow:0 0 12px var(--cian)}.hitos{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px}.hito{display:flex;flex-direction:column;gap:3px;padding:10px 12px;border-radius:12px;background:var(--fondo);border-left:4px solid var(--cian)}.hito.destacado{border-left-color:var(--amarillo)}.hito span{color:#D6D6E6}.emo{display:inline-block;filter:drop-shadow(0 0 1px #fff) drop-shadow(0 0 4px rgba(255,255,255,.55))}button .emo.sp,.btn .emo.sp{margin-right:.35em}.accesos{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}.acceso{display:flex;flex-direction:column;align-items:center;gap:6px;padding:22px 10px;border:3px solid var(--cian);border-radius:20px;background:var(--tarjeta);color:var(--letra);text-decoration:none;text-align:center;box-shadow:0 0 18px #3DF5FF44}.acceso:hover{box-shadow:0 0 28px var(--cian);transform:translateY(-3px)}.icono-acceso{font-size:46px;line-height:1.1}.acceso b{font-family:"Russo One",sans-serif;font-weight:400;font-size:22px}.acceso small{color:var(--gris);font-size:14px}.subtitulo{color:var(--cian)}.tarjetas{grid-template-columns:repeat(4,minmax(0,1fr))}.dato-temp{font-size:15px}.respaldo{margin-top:12px;padding-top:12px;border-top:1px solid #2C2C48}.btn.discreto{min-height:34px;font-size:13px;opacity:.6;border-color:#44445F;background:transparent;color:var(--gris)}.btn.discreto:hover{opacity:1}@media (max-width:1100px){.accesos,.tarjetas{grid-template-columns:repeat(2,minmax(0,1fr))}}.metas{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}.meta-tarjeta{display:flex;flex-direction:column;gap:8px;padding:14px;border:3px solid;border-radius:18px;background:var(--tarjeta)}.cab-meta{display:flex;align-items:center;gap:10px}.cab-meta b{flex:1;font-family:"Russo One",sans-serif;font-weight:400;font-size:22px}.meta-tarjeta .barra .b{max-width:none}.insignias{display:flex;flex-wrap:wrap;gap:8px}button.meta{min-height:38px;padding:0 14px;border-radius:999px;font-size:15px}button.meta.logro{border-color:var(--verde);color:var(--verde);background:#1E5B3455}button.meta.activa{background:var(--verde);color:var(--fondo)}button.meta.bloq{border-color:#44445F;color:#8A8AA0;background:transparent}.detalle-meta{display:flex;flex-direction:column;gap:4px;padding:10px 12px;border-left:4px solid var(--verde);border-radius:10px;background:var(--fondo)}@media (max-width:1100px){.metas{grid-template-columns:repeat(2,minmax(0,1fr))}}button.discreto{min-height:34px;font-size:13px;opacity:.6;border-color:#44445F;background:transparent;color:var(--gris)}button.discreto:hover{opacity:1;box-shadow:none}.persona-corr{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 10px;border-radius:12px;background:var(--fondo)}.persona-corr b{min-width:140px}.persona-corr span{flex:1;color:var(--gris)}.parejas{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.pareja{display:grid;grid-template-columns:minmax(0,1fr) minmax(130px,1.2fr) minmax(0,1fr);align-items:center;gap:10px;padding:12px;border:2px solid #44445F;border-radius:16px;background:var(--tarjeta);color:var(--letra);text-decoration:none}.pareja:hover{border-color:var(--cian)}.pareja .lado-duelo{opacity:1}.marc{display:flex;justify-content:center;gap:6px}.dividida{display:flex;height:10px;border-radius:5px;overflow:hidden;margin:8px 0 4px;background:#2C2C48}.dividida i{display:block}.pcts{display:flex;justify-content:space-between;font-size:13px;font-weight:700}.matriz{border-spacing:3px}.matriz td{padding:6px 4px;min-width:42px;font-size:13px}.matriz .nombre-fila{text-align:left;white-space:nowrap;position:sticky;left:0}.matriz .celda.h1{background:#1E5B34;color:var(--verde);font-weight:700}.matriz .celda.h2{background:#4A4A1E;color:var(--amarillo);font-weight:700}.matriz .celda.h3{background:#5B1E34;color:#FF6B93;font-weight:700}.matriz .nada{color:#55556E}.matriz .diag{background:#0B0B18;border:1px dashed #33334F}@media (max-width:1100px){.parejas{grid-template-columns:1fr}}table{border-collapse:separate;border-spacing:0 6px;background:transparent}th{color:var(--cian);font-family:"Russo One",sans-serif;font-weight:400;border-bottom:0}td,th{border-bottom:0}td{background:var(--tarjeta)}tr.fila-eq td:first-child{border-left:6px solid var(--eq);border-radius:12px 0 0 12px}tr.fila-eq td:last-child{border-radius:0 12px 12px 0}tr.fila-eq:hover td{background:#1F1F3C}.pil{display:inline-block;min-width:30px;padding:2px 10px;border-radius:999px;font-weight:700}.pil.c{background:#1E3D5B;color:var(--cian)}.pil.v{background:#1E5B34;color:var(--verde)}.pil.d{background:#5B1E34;color:#FF6B93}.barra{display:flex;align-items:center;justify-content:center;gap:8px}.barra .b{flex:1;min-width:70px;max-width:140px;height:9px;border-radius:5px;background:#2C2C48;overflow:hidden}.barra .b i{display:block;height:100%;background:linear-gradient(90deg,var(--cian),var(--verde))}td.mejor{color:var(--cian);font-weight:700;font-size:1.15em}.nominados{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}.nominado{display:flex;flex-direction:column;align-items:center;gap:8px;padding:18px 14px;border:3px solid;border-radius:20px;background:var(--tarjeta)}.nominado strong{font-family:"Russo One",sans-serif;font-weight:400;font-size:28px}.nominado .motivo{color:var(--amarillo);font-weight:700;text-align:center;min-height:40px}.nominado .linea{align-self:stretch}.nominado button{width:100%}.vacio-nom{border-style:dashed;border-color:var(--gris);justify-content:center;min-height:300px}.bloque-duelos{margin-top:12px;border:2px solid #44445F;border-radius:16px;overflow:hidden}.cabeza-duelos{display:flex;justify-content:space-between;padding:10px 14px;background:#1D1D38;font-family:"Russo One",sans-serif}.lista-duelos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:10px}.duelo-fila{display:grid;grid-template-columns:1fr 34px 1fr;align-items:center;gap:6px}.duelo-fila i{text-align:center;color:var(--gris);font-size:13px}.lado-duelo{display:flex;align-items:center;gap:8px;padding:6px 10px;border:2px solid;border-radius:12px;opacity:.75}.lado-duelo.gano{opacity:1;font-weight:700}.lado-duelo .avatar{width:28px;height:28px;font-size:11px}@media (max-width:900px){.nominados{grid-template-columns:1fr}.lista-duelos{grid-template-columns:1fr}}.cementerio{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));align-items:end;gap:22px;padding:40px 20px;border-radius:24px;border:2px solid #44445F;background:linear-gradient(180deg,#0B0B18 0%,#15152A 55%,#3A3A55 100%)}.lapida{display:flex;flex-direction:column;align-items:center;gap:6px;padding:22px 10px 16px;border:3px solid;border-radius:90px 90px 8px 8px;background:linear-gradient(180deg,#2C2C40,#15152A);color:var(--letra);text-decoration:none;box-shadow:0 10px 30px #9CA3AF44}.lapida:hover{transform:translateY(-4px)}.lapida b{font-family:"Russo One",sans-serif;font-weight:400;font-size:22px}.piedra{font-size:42px}.campeon{display:flex;flex-direction:column;align-items:center;gap:8px;padding:18px;border:3px solid var(--amarillo);border-radius:20px;background:var(--tarjeta);color:var(--letra);text-decoration:none;box-shadow:0 0 22px #FFD23F55}.campeon strong{font-family:"Russo One",sans-serif;font-weight:400;font-size:28px}.campeon.vacante{border-style:dashed;box-shadow:none;opacity:.6}.cartas.cuatro{grid-template-columns:repeat(3,minmax(0,1fr))}@media (max-width:800px){.cartas.cuatro{grid-template-columns:repeat(2,minmax(0,1fr))}}#app>a.atras{align-self:flex-start;display:inline-flex;align-items:center;gap:8px;padding:10px 20px;border:2px solid var(--cian);border-radius:999px;background:var(--tarjeta);box-shadow:0 0 14px #3DF5FF55;font-family:"Russo One",sans-serif;font-weight:400}#app>a.atras:hover{background:var(--cian);color:var(--fondo)}.menu{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px}.menu>*{white-space:nowrap}#app{padding-bottom:90px}.menu>*{min-height:64px;width:100%}.filtros{display:flex;flex-direction:column;gap:10px;padding:14px;border:2px solid #44445F;border-radius:18px;background:var(--tarjeta)}.filtros .fila{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:10px}@media (max-width:800px){.menu{grid-template-columns:repeat(2,minmax(0,1fr))}}#app{width:100%;max-width:1840px}.dias{grid-template-columns:repeat(6,minmax(0,1fr))}@media (max-width:1100px){.dias{grid-template-columns:repeat(3,minmax(0,1fr))}}.dia .btn{width:100%;padding:0 8px}.equipos{display:flex;flex-direction:column;gap:14px}.atletas{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}.cartas{grid-template-columns:repeat(5,minmax(0,1fr))}@media (max-width:900px){.atletas{grid-template-columns:repeat(2,minmax(0,1fr))}}.atleta{display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 8px;border:2px solid;border-radius:16px;background:var(--fondo)}.atleta input[type=text]{width:100%;text-align:center;font-family:"Russo One",sans-serif;border-width:1px;border-color:#44445F;height:38px}.linea{align-self:stretch;text-align:center;font-size:14px;padding-top:5px;border-top:1px solid #2C2C48}.atleta.fuera{border-color:#55556E!important;filter:grayscale(1);opacity:.6}.avatar{display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:50%;font-family:"Russo One",sans-serif;font-size:13px;vertical-align:middle;align-self:center}.avatar.grande{width:54px;height:54px;font-size:19px}.completa table{font-size:13px;white-space:nowrap}.completa th,.completa td{padding:8px 6px}.completa th:nth-child(2),.completa td:nth-child(2){text-align:left}.escenario{min-height:230px;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:10px;border:3px solid var(--cian);border-radius:22px;background:var(--tarjeta);padding:14px}.versus{display:grid;grid-template-columns:1fr 50px 1fr;gap:12px;align-items:center;text-align:center;width:100%}.versus .gran{min-height:130px;flex-direction:column;border-width:4px;font-family:"Russo One",sans-serif;font-size:34px}.gran .vidas{color:#FF3D71;font-size:22px}.escenario .reel{border:0}summary{cursor:pointer;font-weight:700}.podio{display:flex;justify-content:center;align-items:flex-end;gap:16px;flex-wrap:wrap}.podio>div{width:260px;border:3px solid;border-radius:20px;background:var(--tarjeta);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;font-family:"Russo One",sans-serif;font-size:22px}.podio small{font-size:14px}.ancho{overflow-x:auto}table{width:100%}th,td{padding:10px;text-align:center}#sonido{position:fixed;right:16px;bottom:16px;z-index:5}.confeti{position:fixed;top:-12px;width:10px;height:16px;pointer-events:none;animation:caer 2.6s linear forwards}@keyframes caer{to{transform:translateY(105vh) rotate(720deg)}}@media (prefers-reduced-motion:reduce){.confeti{display:none}}';
   document.head.appendChild(estilo);
   // icono propio para la pestaña del navegador
   const icono = document.createElement('link');
@@ -1496,9 +1639,13 @@
   function dibujar() {
     const ruta = location.hash.replace(/^#\/?/, '').split('/');
     if (ruta[0] !== 'atleta' && location.hash) origen = location.hash;
+    if (location.hash !== actualRuta) { if (actualRuta && actualRuta.indexOf('#/atleta') !== 0) anterior = actualRuta; actualRuta = location.hash; }
     if (ruta[0] === 'general') app.innerHTML = pintarGeneral();
     else if (ruta[0] === 'fama') app.innerHTML = pintarFama();
     else if (ruta[0] === 'cara') app.innerHTML = pintarCara();
+    else if (ruta[0] === 'temporada' && ruta[2] === 'graficas') app.innerHTML = pintarGraficas(ruta[1]);
+    else if (ruta[0] === 'temporada' && ruta[2] === 'guerra') app.innerHTML = pintarGuerra(ruta[1]);
+    else if (ruta[0] === 'temporada' && ruta[2] === 'historia') app.innerHTML = pintarHistoria(ruta[1]);
     else if (ruta[0] === 'temporada' && ruta[2] === 'metas') app.innerHTML = pintarMetas(ruta[1]);
     else if (ruta[0] === 'temporada' && ruta[2] === 'todos') app.innerHTML = pintarTodos(ruta[1]);
     else if (ruta[0] === 'temporada' && ruta[2] === 'cementerio') app.innerHTML = pintarCementerio(ruta[1]);
@@ -1585,7 +1732,7 @@
     else if (accion === 's3reiniciar') { if (confirm('¿Borrar la tercera supervivencia?')) { delete semanaHabilitada(temporadaActual()).juegos.s3; guardar(); } }
     else if (accion === 'xsortear') { iniciarSorteo('etapa', function (t) { sortearBlindaje(blindajeAbierto(t.etapa)); }); return; }
     else if (accion[0] === 'x') { accionEtapa(temporadaActual(), accion, el); guardar(); }
-    else if (accion === 'filtro') filtro[el.dataset.clave] = v;
+    else if (accion === 'filtro') { if (el.dataset.grafico) graf.modo = v; else filtro[el.dataset.clave] = v; }
     else if (accion === 'borrarTodo') { if (confirm('¿Borrar TODAS las temporadas?') && confirm('Última confirmación: solo se recuperan con un respaldo. ¿Borrar todo?')) { datos.temporadas = []; guardar(); } }
     else if (accion === 'tksortear') { const d = el.dataset.dia; iniciarSorteo('tk', function (t) { sortearBlindaje(semanaHabilitada(t).juegos[d + '-tk' + ramaSel]); }, ramaSel); return; }
     else if (accion.indexOf('tk') === 0) { const t = temporadaActual(); accionToken(t, semanaHabilitada(t), accion, el); guardar(); }
@@ -1626,6 +1773,7 @@
         if (accion === 'sumar') guardar();
       }
     }
+    else if (accion === 'grafatl') { const k = graf.sel.indexOf(id); if (k >= 0) graf.sel.splice(k, 1); else if (graf.sel.length < 6) graf.sel.push(id); }
     else if (accion === 'meta') seleccion['meta' + el.dataset.clave] = !seleccion['meta' + el.dataset.clave];
     else if (accion === 'corr') corrAbierto = !corrAbierto;
     else if (accion === 'cambiarRama') {
