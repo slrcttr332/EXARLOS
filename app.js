@@ -163,6 +163,8 @@
     const cuarta = n % 4 === 0;
     if (zona) return ['⚠️', 'Zona de riesgo', 'Juegan todos los ' + (rama === 'H' ? 'hombres' : 'mujeres') + ' (menos el Golden One, que es inmune), 1 vs 1 a 1 vida. Quien no gane en todo el día va nominado. Sin ventaja grupal.', '#FF7A1A'];
     return {
+      sabado: ['⭐', 'Ventaja del domingo', 'Juegan los de menor porcentaje. El equipo ganador da 1 vida extra para la eliminación.', '#7CF29C'],
+      boveda: ['🔓', 'La bóveda', 'Todos, mixto, a 2 vidas. El ganador roba una plata o un bronce a un rival.', '#C77DFF'],
       ventaja: ['🚀', 'Ventaja grupal', 'El equipo ganador empieza las supervivencias con 2 puntos.', '#FFD23F'],
       ruta: cuarta ? ['⚡', 'Ruta por equipos', 'Hombres y mujeres por separado, rojos vs azules, a 10 puntos. El equipo ganador se lleva token.', '#3DF5FF']
                    : ['⚡', 'Ruta de campeones', '1 vs 1 a 2 vidas. El último con vida gana el token.', '#3DF5FF'],
@@ -171,7 +173,7 @@
       super1: ['🔥', 'Supervivencia 1', 'Primer equipo en llegar a 10.', '#D5124F'],
       super2: ['💀', 'Supervivencia 2', 'Primer equipo en llegar a 10. Si los riesgos son de ramas distintas y quedan 1-1, el viernes sigue una tercera.', '#D5124F'],
       libre: ['💤', 'Sin evento', 'Día de descanso.', '#6B7280']
-    }[clave];
+    }[clave || 'sabado'];
   }
 
   // ¿La competencia del día es de equipo o individual?
@@ -179,7 +181,7 @@
     if (zona) return 'Individual';
     if (clave === 'libre') return '';
     if (clave === 'ruta') return n % 4 === 0 ? 'Equipo' : 'Individual';
-    return clave === 'medalla' ? 'Individual' : 'Equipo';
+    return clave === 'medalla' || clave === 'boveda' ? 'Individual' : 'Equipo';
   }
 
   // ----- la etapa individual como semanas del Cronograma (aparecen solas con 4 hombres y 4 mujeres) -----
@@ -318,6 +320,13 @@
     return '<div class="dia' + (estado ? ' dia-' + estado : '') + '" style="border-color:' + (estado === 'pendiente' ? '#44445F' : e[3]) + ';box-shadow:0 0 22px ' + (estado === 'pendiente' ? 'transparent' : e[3] + '66') + '">' + cinta + '<div class="titulo">' + dia + '</div><div class="icono">' + e[0] + '</div>' +
       '<div class="titulo" style="color:' + e[3] + '">' + e[1] + '</div>' + (tipo ? '<span class="tipo ' + (tipo === 'Equipo' ? 'tipo-eq' : 'tipo-ind') + '">' + tipo + '</span>' : '') + cuerpo + boton + '</div>';
   }
+  function estadoSabado(t, w) {
+    const j = w.juegos && w.juegos[5];
+    if (!j) return { estado: 'pendiente', partes: [] };
+    if (j.ganador === null) return { estado: 'curso', partes: [] };
+    const p = puntos(j, [0, 0]), c = t.equipos[j.ganador];
+    return { estado: j.premio ? 'terminada' : 'curso', partes: [{ txt: '🏆 ' + esc(c.nombre.toUpperCase()) + ' ' + Math.max(p[0], p[1]) + '-' + Math.min(p[0], p[1]), color: c.color }].concat(j.premio ? [{ txt: '❤️ +1 ' + esc(persona(t, j.premio).nombre) }] : []) };
+  }
   function domingoRes(t, w) {
     if (w.elim && w.elim.fuera) return { estado: 'terminada', partes: [{ txt: '💔 ' + esc(persona(t, w.elim.fuera).nombre) + ' eliminado' }] };
     return { estado: w.nominados ? 'curso' : 'pendiente', partes: [] };
@@ -334,7 +343,7 @@
   function iniciales(w, dia) {
     const p = [0, 0];
     const v = w.juegos && w.juegos[0];
-    if (dia !== 0 && w.eventos[0] === 'ventaja' && !hayZona(w) && v && v.ganador !== null) p[v.ganador] = 2;
+    if (dia !== 0 && dia !== 5 && w.eventos[0] === 'ventaja' && !hayZona(w) && v && v.ganador !== null) p[v.ganador] = 2;
     return p;
   }
   function puntos(j, ini) {
@@ -372,6 +381,57 @@
     return { duelos: duelos };
   }
 
+  // ----- sábado: Ventaja del domingo -----
+  // Por equipo y rama: 2 de menor % global y 2 de menor % semanal (sin repetir). Si son 4 o menos, juegan todos.
+  function elegidosSabado(t, w) {
+    const sin = function (s) { const j = Object.assign({}, s.juegos); delete j[5]; return { juegos: j }; };
+    const hasta = t.semanas.slice(0, t.semanas.indexOf(w) + 1).map(sin), g = marcas(hasta), se = marcas([sin(w)]), ids = [];
+    const orden = function (m) { const v = function (p) { const e = efec(m, p.id); return e === null ? 101 : e; }; return function (a, b) { return v(a) - v(b) || a.nombre.localeCompare(b.nombre); }; };
+    const empates = [];
+    // toma los n más bajos; si hay empate justo en el corte, los lugares que faltan los eliges tú
+    function corte(lista, m, n, titulo) {
+      const tag = 'sab|' + (m === g ? 'g|' : 's|');
+      const v = function (p) { const e = efec(m, p.id); return e === null ? 101 : e; };
+      const l = lista.slice().sort(orden(m));
+      if (l.length <= n || v(l[n]) !== v(l[n - 1])) return l.slice(0, n);
+      const fijos = l.filter(function (p) { return v(p) < v(l[n - 1]); }), cand = l.filter(function (p) { return v(p) === v(l[n - 1]); }), faltan = n - fijos.length;
+      const marc = cand.filter(function (p) { return seleccion[tag + p.id]; }), sel = marc.slice(0, faltan);
+      empates.push({ tag: tag, titulo: titulo, cand: cand, faltan: faltan, listo: marc.length === faltan });
+      return fijos.concat(sel);
+    }
+    [0, 1].forEach(function (k) { ['H', 'M'].forEach(function (r) {
+      const todos = activos(t, w).filter(function (p) { return p.equipo === k && p.rama === r; });
+      if (todos.length <= 4) { todos.forEach(function (p) { ids.push(p.id); }); return; }
+      const nom = t.equipos[k].nombre + ' · ' + (r === 'H' ? 'hombres' : 'mujeres'), antes = empates.length;
+      const peores = corte(todos, g, 2, nom + ' · global');
+      if (empates.length > antes && !empates[empates.length - 1].listo) { peores.forEach(function (p) { ids.push(p.id); }); return; }
+      peores.concat(corte(todos.filter(function (p) { return peores.indexOf(p) < 0; }), se, 2, nom + ' · semana')).forEach(function (p) { ids.push(p.id); });
+    }); });
+    return { ids: ids, empates: empates };
+  }
+  function panelEmpates(t, w) {
+    return elegidosSabado(t, w).empates.map(function (e) {
+      return '<div class="aviso">⚖️ Empate en ' + esc(e.titulo) + ': elige ' + e.faltan + '</div><div class="fila">' + e.cand.map(function (p) {
+        return '<button class="ficha' + (seleccion[e.tag + p.id] ? ' sel' : '') + '" data-accion="sabtoggle" data-valor="' + e.tag + p.id + '">' + esc(p.nombre) + '</button>'; }).join('') + '</div>';
+    }).join('');
+  }
+  function juegan(t, j) { return activos(t, semanaHabilitada(t)).filter(function (p) { return !j.ids || j.ids.indexOf(p.id) >= 0; }); }
+  function premioSabado(t, w) {
+    const j = w.juegos && w.juegos[5];
+    if (!j || j.ganador === null) return '';
+    if (w.elim.reg.length && !j.premio) return '<div class="aviso">La eliminación ya empezó: el premio ya no se puede entregar.</div>';
+    const propios = w.nominados.filter(function (i) { return persona(t, i).equipo === j.ganador; });
+    const l = propios.length ? propios : w.nominados;
+    return '<div class="aviso">❤️ ' + (propios.length ? 'Elige cuál de tus nominados recibe la vida extra' : 'No tienes nominados: regala la vida extra a un rival') + '</div><div class="fila">' +
+      l.map(function (i) { return '<button class="' + (j.premio === i ? 'dorado' : '') + '" data-accion="premiosab" data-id="' + i + '"' + (w.elim.reg.length ? ' disabled' : '') + '>' + (j.premio === i ? '❤️ +1 ' : '') + esc(persona(t, i).nombre) + '</button>'; }).join('') + '</div>';
+  }
+  // Las vidas iniciales del domingo salen del premio (se ajustan solas si se reinicia el sábado)
+  function vidasSabado(w) {
+    const e = w.elim, j = w.juegos && w.juegos[5];
+    if (e.reg.length || e.usos.length) return;
+    w.nominados.forEach(function (i) { e.vidas[i] = 5 + (j && j.ganador !== null && j.premio === i ? 1 : 0); });
+  }
+
   function juegoActual(t, dia) {
     const w = semanaHabilitada(t);
     if (!w.juegos) w.juegos = {};
@@ -402,6 +462,7 @@
     duelo.ganador = duelo.ganador === lado ? null : lado;
     const p = puntos(j, iniciales(w, dia));
     j.ganador = p[0] >= MARCA_META ? 0 : p[1] >= MARCA_META ? 1 : null;
+    if (j.premio && j.ganador === null) delete j.premio;
     guardar();
   }
 
@@ -411,6 +472,7 @@
   function modoDia(w, dia, n) {
     if (dia === 0 && hayZona(w)) return 'zona';
     const k = w.eventos[dia], cuarta = n % 4 === 0;
+    if (k === 'boveda') return 'trans';
     if (k === 'ruta' && !cuarta) return 'ruta';
     if (k === 'medalla') return cuarta ? 'trans' : 'medalla';
     return null;
@@ -422,7 +484,7 @@
   }
   function ramasDe(modo, w, t) {
     if (modo === 'zona') return [w.riesgo[0]];
-    if (modo === 'trans') return t && !ramasMedalla(t, w).length ? [] : ['T'];
+    if (modo === 'trans') return t && w.eventos[0] !== 'boveda' && !ramasMedalla(t, w).length ? [] : ['T'];
     if (modo === 'medalla' && t) return ramasMedalla(t, w);
     return ['H', 'M'];
   }
@@ -437,6 +499,7 @@
     if (!w.juegos) w.juegos = {};
     const k = dia + '-' + rama;
     if (!w.juegos[k] && crear) w.juegos[k] = { lv: {}, safe: [], duel: [], pl: [], q: [], next: null, sl: [], st: '', champ: null, br: null };
+    if (w.juegos[k] && dia === 0 && w.eventos[0] === 'boveda') w.juegos[k].boveda = true;
     return w.juegos[k];
   }
   function idsInd(t, w, modo, rama) { return activos(t, w).filter(function (p) { return (modo === 'trans' || p.rama === rama) && !(modo === 'zona' && p.id === w.golden); }).map(function (p) { return p.id; }); }
@@ -461,6 +524,7 @@
     if (modo === 'zona') { const libres = ids.filter(function (i) { return s.safe.indexOf(i) < 0; }); return libres.length === 1 ? '❗ NOMINADO: ' + nom(libres[0]) : ''; }
     if (modo === 'ruta') { const v = ids.filter(function (i) { return vidaInd(s, modo, i) > 0; }); return v.length === 1 ? '⚡ Token para ' + nom(v[0]) : ''; }
     if (!s.champ) return '';
+    if (s.boveda) return '🔓 ' + nom(s.champ[0]) + (s.robo ? ' · +1 ' + s.robo.tipo : ' abre la bóveda');
     return modo === 'trans' ? '🌟 Transferible para ' + nom(s.champ[0]) : '🥇 ' + nom(s.champ[0]) + ' · 🥈 ' + nom(s.champ[1]) + ' · 🥉 ' + nom(s.br);
   }
 
@@ -534,6 +598,7 @@
     duelo.ganador = duelo.ganador === lado ? null : lado;
     const p = puntos(j, [0, 0]);
     j.ganador = p[0] >= MARCA_META ? 0 : p[1] >= MARCA_META ? 1 : null;
+    if (j.premio && j.ganador === null) delete j.premio;
     guardar();
   }
 
@@ -612,6 +677,7 @@
       Object.keys(w.juegos || {}).forEach(function (k) {
         const j = w.juegos[k];
         if (!j.champ) return;
+        if (j.boveda) { if (j.robo) { const c = j.robo.tipo === 'plata' ? 'p' : 'b'; de(j.champ[0])[c]++; if (j.robo.de) de(j.robo.de)[c]--; } return; }
         if (/-T$/.test(k)) de(j.champ[0]).tr++; else { de(j.champ[0]).o++; de(j.champ[1]).p++; if (j.br) de(j.br).b++; }
       });
       ((w.elim && w.elim.usos) || []).forEach(function (u) { if (u.tipo === 'oro') de(u.de).uo++; if (u.tipo === 'trans') de(u.de).ut++; });
@@ -620,6 +686,19 @@
     if (et) et.historial.concat([et]).forEach(function (s) { Object.values(s.elim).forEach(function (d) { d.usos.forEach(function (u) { if (u.tipo === 'oro') de(u.de).uo++; else de(u.de).ut++; }); }); });
     Object.keys(x).forEach(function (id) { const q = x[id]; const platas = q.p + Math.floor(q.b / 2); q.bronce = q.b % 2; q.plata = platas % 3; q.oro = Math.max(q.o + Math.floor(platas / 3) - q.uo, 0); q.trans = q.tr - q.ut; });
     return x;
+  }
+
+  // ----- La bóveda -----
+  function hayQueRobar(t) { return Object.values(premios(t)).some(function (q) { return q.plata > 0 || q.bronce > 0; }); }
+  function premioBoveda(t, w, s) {
+    if (!s.boveda || !s.champ) return '';
+    const antes = s.robo; delete s.robo;
+    const pr = premios(t), eq = persona(t, s.champ[0]).equipo, l = [];
+    if (antes) s.robo = antes;
+    activos(t, w).forEach(function (p) { if (p.equipo !== eq && pr[p.id]) ['plata', 'bronce'].forEach(function (c) { if (pr[p.id][c] > 0) l.push([p, c]); }); });
+    const boton = function (de, tipo, texto) { return '<button class="' + (antes && antes.de === de && antes.tipo === tipo ? 'dorado' : '') + '" data-accion="robar" data-id="' + de + '" data-tipo="' + tipo + '">' + texto + '</button>'; };
+    return '<div class="aviso">🔓 ' + (l.length ? 'Elige qué medalla robar' : 'No hay medallas rivales: se lleva un bronce nuevo') + '</div><div class="fila">' +
+      (l.length ? l.map(function (x) { return boton(x[0].id, x[1], (x[1] === 'plata' ? '🥈 ' : '🥉 ') + esc(x[0].nombre)); }).join('') : boton('', 'bronce', '🥉 Recibir bronce')) + '</div>';
   }
 
   // ----- tercera supervivencia -----
@@ -720,6 +799,7 @@
       return titulo + avisoTokens(t, w) + '<div class="aviso">La página sugiere, tú decides.' + (sug.length < 3 ? ' Faltan competencias o resultados: completa a mano.' : '') + '</div><div class="nominados">' + tarjetas + '</div>' + (huecos.filter(Boolean).length === 2 ? '<div class="aviso">⚔️ Se jugará solo entre estos 2, a 5 vidas.</div>' : '') + picker +
         '<div class="fila"><button class="principal" data-accion="nominar" data-valor="' + huecos.join(',') + '"' + (listo ? '' : ' disabled') + '>✔ Confirmar nominados</button></div>';
     }
+    vidasSabado(w);
     const e = w.elim, pr = premios(t), nom = function (id) { return esc(persona(t, id).nombre); };
     const orden = ids.length === 2 ? [[0, 1]] : ORDEN_ELIM, par = orden[e.turno % orden.length].map(function (i) { return ids[i]; });
     const cartas = ids.map(function (id) {
@@ -914,6 +994,7 @@
     ultimo.ganador = null;
     const p = puntos(j, /^\d$/.test(key) ? iniciales(w, Number(key)) : [0, 0]);
     j.ganador = p[0] >= MARCA_META ? 0 : p[1] >= MARCA_META ? 1 : null;
+    if (j.premio && j.ganador === null) delete j.premio;
   }
 
   function pintarIndividual(t, w, dia, atras) {
@@ -924,20 +1005,34 @@
     const chips = ramas.length > 1 ? '<div class="fila">' + ramas.map(function (r) { return '<button class="' + (r === rama ? 'activo' : '') + '" data-accion="iramas" data-valor="' + r + '">' + (r === 'H' ? 'Hombres' : 'Mujeres') + '</button>'; }).join('') + '</div>' : '';
     const nom = function (i) { return esc(persona(t, i).nombre); };
     let aviso = fin ? fin : s.duel.length ? (s.st ? { prev: 'Ronda previa', semi: 'Semifinal', bronce: 'Por el bronce', final: 'Final' }[s.st] + ': ' : '') + nom(s.duel[0]) + ' vs ' + nom(s.duel[1]) : 'Sortea el duelo';
-    const cartas = ids.map(function (id) {
-      const p = persona(t, id), enDuelo = !fin && s.duel.indexOf(id) >= 0, a = modo === 'zona' && s.safe.indexOf(id) >= 0;
-      const fuera = modo === 'ruta' && vidaInd(s, modo, id) <= 0;
-      return '<div class="carta' + (a || fuera ? ' proximo' : '') + '" style="border-color:' + (enDuelo ? '#FFFFFF' : t.equipos[p.equipo].color) + '">' + avatar(t, p) + '<b>' + esc(p.nombre) + '</b>' +
-        '<span class="vidas">' + (modo === 'zona' || (modo !== 'ruta' && !enDuelo) ? '' : '♥ '.repeat(Math.max(vidaInd(s, modo, id), 0))) + '</span>' +
-        '<span>' + (a ? '✔ A salvo' : fuera ? 'Fuera' : enDuelo ? 'En duelo' : 'Esperando') + '</span>' +
-        '</div>';
-    }).join('');
+    const torneo = modo === 'medalla' || modo === 'trans';
+    const estado = function (id) {
+      if (torneo && s.champ && s.champ[0] === id) return [s.boveda ? '🔓 Abre la bóveda' : modo === 'trans' ? '🌟 Ganó la transferible' : '🥇 Oro', 1];
+      if (torneo && s.champ && s.champ[1] === id && modo === 'medalla') return ['🥈 Plata', 1];
+      if (modo === 'medalla' && s.br === id) return ['🥉 Bronce', 1];
+      if (modo === 'zona' && s.safe.indexOf(id) >= 0) return ['✔ A salvo', 1];
+      if (modo === 'ruta' && vidaInd(s, modo, id) <= 0) return ['✖ Eliminado', 0];
+      if (fin && torneo) return ['✖ Eliminado', 0];
+      if (!fin && s.duel.indexOf(id) >= 0) return ['⚔️ En duelo', 1];
+      if (!torneo || !s.st || (s.next || []).indexOf(id) >= 0 || (s.q || []).some(function (d) { return d.indexOf(id) >= 0; })) return ['● Sigue en competencia', 1];
+      if (modo === 'medalla' && !s.br && s.sl.indexOf(id) >= 0) return ['Va por el bronce', 1];
+      return ['✖ Eliminado', 0];
+    };
+    const carta = function (id) {
+      const p = persona(t, id), enDuelo = !fin && s.duel.indexOf(id) >= 0, e2 = estado(id);
+      return '<div class="carta" style="border-color:' + (!e2[1] ? '#55556E' : enDuelo ? '#FFFFFF' : t.equipos[p.equipo].color) + (e2[1] ? '' : ';filter:grayscale(1);opacity:.55') + '">' + avatar(t, p) + '<b>' + esc(p.nombre) + '</b>' +
+        '<span class="vidas">' + (e2[1] && (modo === 'ruta' || enDuelo) && modo !== 'zona' ? '♥ '.repeat(Math.max(vidaInd(s, modo, id), 0)) : '') + '</span>' +
+        '<span>' + e2[0] + '</span></div>';
+    };
+    const grupo = function (titulo, l) { return l.length ? '<h2>' + titulo + ' (' + l.length + ')</h2><div class="cartas">' + l.map(carta).join('') + '</div>' : ''; };
+    const jugaron = (s.ids || ids).slice().sort(function (a, b) { return persona(t, a).nombre.localeCompare(persona(t, b).nombre); });
+    const cartas = grupo('En competencia', jugaron.filter(function (i) { return estado(i)[1]; })) + grupo('Eliminados', jugaron.filter(function (i) { return !estado(i)[1]; }));
     const sorteando = girando && girandoDia === dia;
     return atras + '<h1>' + e[0] + ' ' + esc(e[1]).toUpperCase() + '</h1>' + chips + '<div class="aviso">' + e[2] + '</div>' + (modo === 'zona' && w.golden && persona(t, w.golden).rama === rama ? '<div class="aviso">👑 ' + esc(persona(t, w.golden).nombre) + ' es el Golden One: inmune, no juega esta zona.</div>' : '') +
       caja(sorteando ? REEL : fin ? '<div class="victoria" style="font-size:36px">' + fin + '</div>' :
         s.duel.length ? versus(t, s.duel, function (x) { return 'data-accion="iganar" data-dia="' + dia + '" data-rama="' + rama + '" data-valor="' + x + '"'; }, modo === 'zona' ? null : { [s.duel[0]]: vidaInd(s, modo, s.duel[0]), [s.duel[1]]: vidaInd(s, modo, s.duel[1]) }, s.st ? aviso.split(':')[0] : '') :
         botonSorteo('data-accion="isortear" data-dia="' + dia + '" data-rama="' + rama + '"', 'Sortear duelo')) +
-      '<div class="cartas">' + cartas + '</div>' +
+      premioBoveda(t, w, s) + cartas +
       '<div class="fila">' + (s.hist && s.hist.length && !sorteando ? '<button data-accion="ideshacer" data-dia="' + dia + '" data-rama="' + rama + '">↩ Deshacer último duelo</button>' : '') + 
       '<button class="peligro" data-accion="ireiniciar" data-dia="' + dia + '" data-rama="' + rama + '">Empezar de nuevo</button></div>';
   }
@@ -969,7 +1064,7 @@
       if (i === 4 && (hayTercera(w) || (w.juegos && w.juegos.s3))) boton += '<a class="btn" href="#/temporada/' + t.id + '/competencias/s3">🔥 Tercera</a>';
       return tarjetaDia(dia, e, e[2], boton, tipoEvento(clave, n, z), resultadoDia(t, w, n, i));
     }).join('');
-    return atras + '<div class="aviso">Semana ' + n + ' en juego</div>' + avisoTokens(t, w) + '<div class="dias">' + dias + tarjetaDia('Domingo', ['💔', 'Eliminación', 'Se nominan 3 y uno sale de la competencia.', '#C77DFF'], null, '<a class="btn principal" href="#/temporada/' + t.id + '/competencias/elim">' + (w.elim && w.elim.fuera ? '👁️ Ver' : w.nominados ? 'Continuar' : 'Nominar') + '</a>', 'Individual', domingoRes(t, w)) + '</div>' + accesoEtapa;
+    return atras + '<div class="aviso">Semana ' + n + ' en juego</div>' + avisoTokens(t, w) + '<div class="dias" style="grid-template-columns:repeat(7,minmax(0,1fr))">' + dias + tarjetaDia('Sábado', infoEvento('sabado'), null, w.nominados ? '<a class="btn principal" href="#/temporada/' + t.id + '/competencias/5">' + (w.juegos && w.juegos[5] ? (w.juegos[5].ganador !== null ? '👁️ Ver' : 'Continuar') : 'Jugar') + '</a>' : '<span class="proximo">Faltan nominados</span>', 'Equipo', estadoSabado(t, w)) + tarjetaDia('Domingo', ['💔', 'Eliminación', 'Se nominan 3 y uno sale de la competencia.', '#C77DFF'], null, '<a class="btn principal" href="#/temporada/' + t.id + '/competencias/elim">' + (w.elim && w.elim.fuera ? '👁️ Ver' : w.nominados ? 'Continuar' : 'Nominar') + '</a>', 'Individual', domingoRes(t, w)) + '</div>' + accesoEtapa;
   }
 
   // Victorias de cada persona en las rondas normales de este juego
@@ -989,7 +1084,7 @@
   function panelRonda3(t, j, dia) {
     const w = victoriasEn(j), c = t.equipos, rama = j.rondas.filter(function (r) { return r.tipo === 'r3'; }).length % 2 === 0 ? 'H' : 'M';
     const cols = [0, 1].map(function (k) {
-      const cand = activos(t, semanaHabilitada(t)).filter(function (p) { return p.equipo === k && p.rama === rama; });
+      const cand = juegan(t, j).filter(function (p) { return p.equipo === k && p.rama === rama; });
       const max = Math.max.apply(null, cand.map(function (p) { return w[p.id] || 0; }));
       return '<div class="columna" style="border-color:' + c[k].color + '"><h2 style="color:' + c[k].color + '">' + esc(c[k].nombre) + ' · ' + max + ' victorias</h2><div class="selector">' +
         cand.filter(function (p) { return (w[p.id] || 0) === max; }).map(function (p) { return '<button class="ficha' + (seleccion[k + rama] === p.id ? ' sel' : '') + '" style="border-color:' + c[k].color + '" data-accion="elegir" data-clave="' + k + rama + '" data-valor="' + p.id + '">' + esc(p.nombre) + '</button>'; }).join('') + '</div></div>';
@@ -1004,7 +1099,7 @@
     const w = victoriasEn(j), c = t.equipos;
     const cols = [0, 1].map(function (k) {
       return '<div class="columna" style="border-color:' + c[k].color + '"><h2 style="color:' + c[k].color + '">' + esc(c[k].nombre) + '</h2>' + ['H', 'M'].map(function (r) {
-        const todos = activos(t, semanaHabilitada(t)).filter(function (p) { return p.equipo === k && p.rama === r; });
+        const todos = juegan(t, j).filter(function (p) { return p.equipo === k && p.rama === r; });
         const libres = todos.filter(function (p) { return usadosEnRonda3(j).indexOf(p.id) < 0; });
         const cand = libres.length ? libres : todos;   // quien jugó la ronda 3 no entra al relevo
         const max = Math.max.apply(null, cand.map(function (p) { return w[p.id] || 0; }));
@@ -1027,7 +1122,8 @@
     if (w && typeof dia === 'number' && esTokenDia(t, w, dia)) return pintarToken(t, w, dia, atras);
     if (w && esRutaEq(w, dia, t.semanas.indexOf(w) + 1)) return pintarRutaEq(t, w, dia, atras);
     if (w && modoDia(w, dia, t.semanas.indexOf(w) + 1)) return pintarIndividual(t, w, dia, atras);
-    if (!w || JUGABLES.indexOf(w.eventos[dia]) < 0 || (dia === 0 && hayZona(w))) return atras + '<div class="vacio">Este juego no está disponible.</div>';
+    if (w && dia === 5 && !w.nominados) return atras + '<div class="vacio">Primero confirma los nominados (entra a Eliminación).</div>';
+    if (!w || (dia !== 5 && JUGABLES.indexOf(w.eventos[dia]) < 0) || (dia === 0 && hayZona(w))) return atras + '<div class="vacio">Este juego no está disponible.</div>';
     const j = juegoActual(t, dia), n = t.semanas.indexOf(w) + 1, e = infoEvento(w.eventos[dia], n, false, null);
     const ini = iniciales(w, dia), p = puntos(j, ini), c = t.equipos;
     const ult = j.rondas[j.rondas.length - 1];
@@ -1058,6 +1154,11 @@
     else if (nMejores === 1 || (nMejores === 0 && entra)) accion = panelRonda3(t, j, dia);
     else if (sig) accion = caja(versus(t, [sig.d.a, sig.d.b], function (x, k) { return 'data-accion="ganar" data-dia="' + dia + '" data-ronda="' + sig.r + '" data-duelo="' + sig.i + '" data-valor="' + k + '"'; }, null, relevoAbierto ? '⚡ Relevo mixto' : ''));
     else accion = caja(botonSorteo('data-accion="sortear" data-dia="' + dia + '"', 'Sortear ronda ' + (nReg + 1)));
+    if (dia === 5) accion += premioSabado(t, w);
+    if (dia === 5 && !j.ids && elegidosSabado(t, w).empates.length) {
+      if (elegidosSabado(t, w).empates.every(function (x) { return x.listo; })) accion = panelEmpates(t, w) + accion;
+      else accion = panelEmpates(t, w);
+    }
     return atras + '<h1>' + e[0] + ' ' + esc(e[1]).toUpperCase() + '</h1>' +
       '<div class="marcador"><span style="color:' + c[0].color + '">' + esc(c[0].nombre) + '</span><b>' + p[0] + '</b><i>-</i><b>' + p[1] + '</b><span style="color:' + c[1].color + '">' + esc(c[1].nombre) + '</span></div>' +
       '<div class="aviso">Gana el primer equipo en llegar a ' + MARCA_META + (ini[0] + ini[1] ? ' · empieza con 2 puntos ' + esc(c[ini[0] ? 0 : 1].nombre) + ' por la ventaja' : '') + '</div>' +
@@ -1202,7 +1303,8 @@
     (t.semanas || []).forEach(function (w, n) {
       Object.keys(w.juegos || {}).forEach(function (k) {
         const j = w.juegos[k], partes = k.split('-'), dia = Number(partes[0]), rama = partes[1];
-        if (j.champ) { if (rama === 'T') r[j.champ[0]] && r[j.champ[0]].trans++; else [['oro', j.champ[0]], ['plata', j.champ[1]], ['bronce', j.br]].forEach(function (x) { if (r[x[1]]) r[x[1]][x[0]]++; }); }
+        if (j.boveda) { if (j.robo) { if (r[j.champ[0]]) r[j.champ[0]][j.robo.tipo]++; if (r[j.robo.de]) r[j.robo.de][j.robo.tipo]--; } }
+        else if (j.champ) { if (rama === 'T') r[j.champ[0]] && r[j.champ[0]].trans++; else [['oro', j.champ[0]], ['plata', j.champ[1]], ['bronce', j.br]].forEach(function (x) { if (r[x[1]]) r[x[1]][x[0]]++; }); }
         else if (/^tk/.test(rama)) { if (r[j.rutaGana]) r[j.rutaGana].tokens++; if (j.final && r[j.ganador]) r[j.ganador].tokens++; }
         else if (/^eq/.test(rama) && j.ganador !== null) {
           const suyos = {};
@@ -1370,7 +1472,7 @@
         if (/^eq/.test(rama)) titulo = 'Ruta por equipos' + genero[rama.slice(2)];
         else if (/^tk/.test(rama)) titulo = 'Cierre de tokens' + genero[rama.slice(2)];
         else if (rama) titulo += genero[rama];
-        apunta(DIAS[dia] + ' · ' + titulo, j);
+        apunta((DIAS[dia] || 'Sábado') + ' · ' + titulo, j);
         if (j.rondas) { if (j.rondas.length) equipo(titulo, j, /^\d$/.test(k) ? iniciales(w, dia) : [0, 0]); }
         else if (/^tk/.test(rama)) ganadores.push([titulo, j.ganador ? '🛡️ ' + nom(j.ganador) : 'sin terminar']);
         else if (j.champ) ganadores.push([titulo, rama === 'T' ? '🌟 ' + nom(j.champ[0]) : '🥇 ' + nom(j.champ[0]) + ' · 🥈 ' + nom(j.champ[1]) + ' · 🥉 ' + nom(j.br)]);
@@ -1612,7 +1714,7 @@
     if (/^eq/.test(rama)) titulo = 'Ruta por equipos' + genero[rama.slice(2)];
     else if (/^tk/.test(rama)) titulo = 'Cierre de tokens' + genero[rama.slice(2)];
     else if (rama) titulo += genero[rama];
-    return DIAS[dia] + ' · ' + titulo;
+    return (DIAS[dia] || 'Sábado') + ' · ' + titulo;
   }
 
   // Todas las victorias de cada quien, en orden: semanas, días y duelos (la eliminación de las semanas normales no cuenta)
@@ -1905,7 +2007,7 @@
     else if (accion === 'semana') semanaSel = Number(v);
     else if (accion === 'abrirGolden') pickerAbierto = !pickerAbierto;
     else if (accion === 'golden') { temporadaActual().semanas[semanaSel].golden = v || null; pickerAbierto = false; guardar(); }
-    else if (accion === 'sortear') { iniciarSorteo(Number(el.dataset.dia), function (t) { const j = juegoActual(t, Number(el.dataset.dia)); j.rondas.push(armarRonda({ participantes: activos(t, semanaHabilitada(t)) }, j, j.rondas.filter(function (r) { return !r.tipo; }).length)); }); return; }
+    else if (accion === 'sortear') { iniciarSorteo(Number(el.dataset.dia), function (t) { const j = juegoActual(t, Number(el.dataset.dia)); if (Number(el.dataset.dia) === 5 && !j.ids) j.ids = elegidosSabado(t, semanaHabilitada(t)).ids; j.rondas.push(armarRonda({ participantes: juegan(t, j) }, j, j.rondas.filter(function (r) { return !r.tipo; }).length)); }); return; }
     else if (accion === 'isortear') { const d = Number(el.dataset.dia), r = el.dataset.rama; iniciarSorteo(d, function (t) { sortearInd(t, d, r); }); return; }
     else if (accion === 'rsortear') { const d = Number(el.dataset.dia), r = el.dataset.rama; iniciarSorteo(d, function (t) { sortearRuta(t, d, r); }, r); return; }
     else if (accion === 'rganar') ganarRuta(Number(el.dataset.dia), el.dataset.rama, Number(el.dataset.ronda), Number(el.dataset.duelo), Number(v));
@@ -1940,6 +2042,8 @@
     else if (accion === 'iganar') ganarInd(Number(el.dataset.dia), el.dataset.rama, v);
     else if (accion === 'ireiniciar') { if (confirm('¿Borrar esta competencia y empezarla de nuevo?')) { delete semanaHabilitada(temporadaActual()).juegos[el.dataset.dia + '-' + el.dataset.rama]; guardar(); } }
     else if (accion === 'iramas') ramaSel = v;
+    else if (accion === 'robar') { const w = semanaHabilitada(temporadaActual()); w.juegos['0-T'].robo = { de: el.dataset.id, tipo: el.dataset.tipo }; guardar(); }
+    else if (accion === 'sabtoggle') seleccion[v] = !seleccion[v];
     else if (accion === 'elegir') seleccion[el.dataset.clave] = v;
     else if (accion === 'confirmar') {
       const j = juegoActual(temporadaActual(), Number(el.dataset.dia));
@@ -1947,12 +2051,13 @@
       else j.rondas.push({ tipo: 'relevo', duelos: [{ a: [seleccion['0H'], seleccion['0M']], b: [seleccion['1H'], seleccion['1M']], rama: 'X', ganador: null }] });
       seleccion = {}; guardar();
     }
+    else if (accion === 'premiosab') { const w = semanaHabilitada(temporadaActual()); w.juegos[5].premio = el.dataset.id; vidasSabado(w); guardar(); }
     else if (accion === 'ganar') ganar(Number(el.dataset.dia), Number(el.dataset.ronda), Number(el.dataset.duelo), Number(v));
     else if (accion === 'reiniciarJuego') { if (confirm('¿Borrar los duelos de este juego y empezar de nuevo?')) { const w = semanaHabilitada(temporadaActual()); delete w.juegos[el.dataset.dia]; guardar(); } }
     else if (accion === 'addSemana') { const t = temporadaActual(); t.semanas.push({ eventos: SEMANA_BASE.slice(), riesgo: [null, null], habilitada: false }); semanaSel = t.semanas.length - 1; guardar(); }
     else if (accion === 'delSemana') { const t = temporadaActual(); if (t.semanas.length > 1 && confirm('¿Borrar la última semana?')) { t.participantes.forEach(function (p) { if (p.eliminado >= t.semanas.length) delete p.eliminado; }); t.semanas.pop(); guardar(); } }
     else if (accion === 'riesgo') { const w = temporadaActual().semanas[semanaSel], i = Number(el.dataset.eq); w.riesgo[i] = w.riesgo[i] === v ? null : v; guardar(); }
-    else if (accion === 'cambiar') { const w = temporadaActual().semanas[semanaSel], i = Number(el.dataset.dia); w.eventos[i] = ORDEN_EVENTOS[(ORDEN_EVENTOS.indexOf(w.eventos[i]) + 1) % ORDEN_EVENTOS.length]; guardar(); }
+    else if (accion === 'cambiar') { const w = temporadaActual().semanas[semanaSel], i = Number(el.dataset.dia); const l = i === 0 && (w.eventos[0] === 'boveda' || hayQueRobar(temporadaActual())) ? ['ventaja', 'boveda'].concat(ORDEN_EVENTOS.slice(1)) : ORDEN_EVENTOS; w.eventos[i] = l[(l.indexOf(w.eventos[i]) + 1) % l.length]; guardar(); }
     else if (accion === 'habilitar') { const t = temporadaActual(), w = t.semanas[semanaSel], antes = w.habilitada; t.semanas.forEach(function (s) { s.habilitada = false; }); w.habilitada = !antes; guardar(); }
     else if (accion === 'traer') {
       const t = datos.temporadas.find(function (x) { return x.id === v; });
