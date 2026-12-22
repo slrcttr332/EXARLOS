@@ -489,6 +489,17 @@
     });
     const duelos = []; // se alternan: hombres, mujeres, hombres...
     for (let i = 0; i < Math.max(porRama.H.length, porRama.M.length); i++) { if (porRama.H[i]) duelos.push(porRama.H[i]); if (porRama.M[i]) duelos.push(porRama.M[i]); }
+    const abrio = {};
+    ((temporadaActual() || {}).semanas || []).forEach(function (w) { Object.values(w.juegos || {}).forEach(function (g) { (g.rondas || []).forEach(function (r) {
+      const d = r.duelos[0]; if (d && !Array.isArray(d.a)) { abrio[d.a] = (abrio[d.a] || 0) + 1; abrio[d.b] = (abrio[d.b] || 0) + 1; } }); }); });
+    const peso = function (d) { return (abrio[d.a] || 0) + (abrio[d.b] || 0); };
+    const menor = Math.min.apply(null, duelos.map(peso)), opciones = duelos.filter(function (d) { return peso(d) === menor; });
+    const primero = opciones[Math.floor(Math.random() * opciones.length)];
+    if (primero) {   // va primero y se sigue alternando hombres y mujeres
+      const mia = [primero].concat(porRama[primero.rama].filter(function (d) { return d !== primero; })), otra = porRama[primero.rama === 'H' ? 'M' : 'H'];
+      duelos.length = 0;
+      for (let i = 0; i < Math.max(mia.length, otra.length); i++) { if (mia[i]) duelos.push(mia[i]); if (otra[i]) duelos.push(otra[i]); }
+    }
     return { duelos: duelos };
   }
 
@@ -656,18 +667,25 @@
           s.next = o.slice(2 * k); s.sl = s.st === 'semi' ? [] : s.sl;
         }
       }
-      s.duel = s.q.shift(); s.lv = {};
+      const prev = (s.reg || []).slice(-1)[0] || [];
+      const libre = s.q.findIndex(function (d) { return d.every(function (i) { return prev.indexOf(i) < 0; }); });
+      s.duel = s.q.splice(libre < 0 ? 0 : libre, 1)[0]; s.lv = {};
       return;
     }
     const base = modo === 'zona' ? ids.filter(function (i) { return s.safe.indexOf(i) < 0; }) : ids.filter(function (i) { return vidaInd(s, modo, i) > 0; });
     const todos = []; base.forEach(function (a, x) { base.slice(x + 1).forEach(function (b) { todos.push([a, b]); }); });
+    // ruta y zona: 1) que no repita quien acaba de correr, 2) primero los que llevan menos carreras, 3) parejas sin repetir
     const key = function (p) { return p.slice().sort().join('|'); };
-    let pool = todos.filter(function (p) { return s.pl.indexOf(key(p)) < 0; }), pl = s.pl;
-    if (!pool.length) { pool = todos; pl = []; }
-    const veces = function (i) { return pl.filter(function (k) { return k.split('|').indexOf(i) >= 0; }).length; };
-    const min = Math.min.apply(null, pool.map(function (p) { return veces(p[0]) + veces(p[1]); }));
-    const mejores = pool.filter(function (p) { return veces(p[0]) + veces(p[1]) === min; });
-    s.duel = mejores[Math.floor(Math.random() * mejores.length)]; s.pl = pl.concat([key(s.duel)]);
+    const ultimo = (s.reg || []).slice(-1)[0] || [];
+    const corridas = function (i) { return (s.reg || []).filter(function (x) { return x.indexOf(i) >= 0; }).length; };
+    const nota = function (p) {
+      const x = corridas(p[0]), y = corridas(p[1]);
+      return (ultimo.indexOf(p[0]) >= 0) * 1e6 + (ultimo.indexOf(p[1]) >= 0) * 1e6 + Math.max(x, y) * 1e4 + (x + y) * 100 + s.pl.filter(function (k) { return k === key(p); }).length;
+    };
+    const min = Math.min.apply(null, todos.map(nota));
+    const mejores = todos.filter(function (p) { return nota(p) === min; });
+    s.duel = mejores[Math.floor(Math.random() * mejores.length)].slice(); s.pl = s.pl.concat([key(s.duel)]);
+    if (Math.random() < 0.5) s.duel.reverse();
   }
 
   function ganarInd(dia, rama, ganador) {
