@@ -149,6 +149,13 @@
       }).join('') + '</div>' + (hayE ? '' : '<div class="aviso">' + faltaEtapa(t) + '</div>');
   }
 
+  // Títulos de la Temporada 1, solo por diversión
+  const TITULOS = { mxoid0yujito: {"Santiago": "El rey de la temporada", "Geo": "La campeona constante", "Alexis": "La corona que se escapó", "Dani": "La rival a la altura", "Ubaldo": "Siete vidas", "Camila": "De menos a más", "David": "El que aprovechó su momento", "Leilani": "La hueso duro de roer", "Luna": "A un paso", "Luis Mario": "El gran ausente", "Azul": "La luchadora discreta", "Arturo": "Se apagó la chispa", "Majo": "La promesa", "Leonardo": "El colado", "Allison": "La caída libre", "Mafer": "Sin despegar", "Alan": "El eterno nominado", "Víctor": "Despertó tarde", "Dulce": "El vuelo cortado", "Sofia": "El buen inicio", "César": "La gran injusticia", "Paola": "No encontró el ritmo", "Osmar": "Apenas calentaba", "José": "El primero en caer"} };
+  function titulo(t, p) {
+    const x = TITULOS[t.id] && TITULOS[t.id][p.nombre.trim()];
+    return x ? '<div style="margin-top:8px;padding-top:6px;border-top:1px dashed #44445F;color:#FFD23F;font-style:italic;font-size:14px;text-align:center">“' + x + '”</div>' : '';
+  }
+
   function pintarTemporada(id) {
     const t = datos.temporadas.find(function (x) { return x.id === id; });
     if (!t) return '<a class="atras" href="#/">← Inicio</a><div class="vacio">No encontré esa temporada.</div>';
@@ -162,7 +169,7 @@
         linea(fuera || (actual && actual.golden === p.id ? '👑 Golden One' : '✅ En competencia')) +
         linea('🏁 ' + a.n + ' · ✅ ' + a.v + ' · ❌ ' + (a.n - a.v)) + linea('📈 ' + porc(a.v, a.n)) + linea('🥇' + a.oro + ' 🥈' + a.plata + ' 🥉' + a.bronce) + linea('⚡ Tokens: ' + a.tokens) +
         linea('🌟 Transferibles: ' + (pr[p.id] ? Math.max(pr[p.id].trans, 0) : 0)) + linea('🏆 Récords: ' + a.rec) +
-        '<a class="atras" href="#/atleta/' + t.id + '/' + p.id + '">Ver ficha →</a></div>';
+        '<a class="atras" href="#/atleta/' + t.id + '/' + p.id + '">Ver ficha →</a>' + titulo(t, p) + '</div>';
     };
     // activos primero; después por % y, si empatan, por victorias y nombre
     const porEfectividad = function (x, y) {
