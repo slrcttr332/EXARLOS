@@ -643,7 +643,8 @@
   }
 
   function resultadoInd(t, modo, rama, s) {
-    const ids = jugadoresInd(t, semanaHabilitada(t), modo, rama, s), nom = function (i) { return persona(t, i).nombre; };
+    const w = t.semanas.find(function (x) { return Object.values(x.juegos || {}).indexOf(s) >= 0; }) || semanaHabilitada(t);   // la semana del juego, aunque no esté habilitada
+    const ids = jugadoresInd(t, w, modo, rama, s), nom = function (i) { return persona(t, i).nombre; };
     if (modo === 'zona') { const libres = ids.filter(function (i) { return s.safe.indexOf(i) < 0; }); return libres.length === 1 ? '❗ NOMINADO: ' + nom(libres[0]) : ''; }
     if (modo === 'ruta') { const v = ids.filter(function (i) { return vidaInd(s, modo, i) > 0; }); return v.length === 1 ? '⚡ Token para ' + nom(v[0]) : ''; }
     if (!s.champ) return '';
