@@ -139,7 +139,7 @@
     const grupos = [
       ['jugar', '⚔️ Jugar', [['cronograma', '🗓️ Cronograma'], ['competencias', '⚔️ Competencias'], ['etapa', hayE ? '🛡️ Etapa individual' : '🔒 Etapa individual', !hayE], ['resumen', '📋 Resúmenes']]],
       ['stats', '📊 Estadísticas', [['#/general', '🏅 Salón general'], ['graficas', '📈 Gráficas'], ['guerra', '🆚 Guerra de equipos'], ['todos', '🕸️ Todos contra todos'], ['logros', '🏅 Logros']]],
-      ['historia', '🏛️ Historia', [['metas', '🎯 Metas'], ['historia', '📖 Historia'], ['cementerio', '🪦 Cementerio']]]
+      ['historia', '🏛️ Historia', [['metas', '🎯 Metas'], ['historia', '📖 Historia'], ['cementerio', '🪦 Cementerio'], ['gala', '🏆 Gala']]]
     ];
     const g = grupos.find(function (x) { return x[0] === menuGrupo; }) || grupos[0];
     return '<div class="pestanas">' + grupos.map(function (x) { return '<button class="pestana' + (x === g ? ' activa' : '') + '" data-accion="menutab" data-valor="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div>' +
@@ -1596,6 +1596,77 @@
     return lugar ? '<div class="ronda"><h2>💔 Salió en la etapa individual: ' + lugar + '.º lugar</h2></div>' : '';
   }
 
+  // ===== Gala de premios: repaso 1 por 1 en orden de salida =====
+  let galaPaso = 0;
+  const GALA_T1 = {
+    Santiago: 'Dominó la temporada y levantó el título.', Geo: 'Constante como pocos: casi no pisó la eliminación y fue campeona.', Alexis: 'Nunca fue nominado y se quedó a un paso de la corona.', Dani: 'Peleó la final contra Geo en una rivalidad parejísima.',
+    Ubaldo: 'Sobrevivió una y otra vez hasta subir al podio.', Camila: 'Fue de menos a más y cerró fuerte.', David: 'Aprovechó sus mejores momentos para asegurar su lugar.', Leilani: 'La gran sorpresa: llegó más lejos de lo que muchos esperaban.',
+    Luna: 'Le ganaba la serie a Geo y se fue en la orilla.', 'Luis Mario': 'Tenía números de finalista. Su salida dolió.', Azul: 'Sin hacer mucho ruido, llegó muy lejos.', Arturo: 'Empezó muy fuerte y se fue apagando.', Majo: 'Arrancó como promesa, pero perdió fuerza.', Leonardo: 'Contra los números, aguantó hasta la semana 11.',
+    Allison: 'Tenía nivel para más, pero se desplomó.', Mafer: 'Pareja toda la temporada, sin lograr despegar.', Alan: 'Visitante frecuente del domingo, hasta que se acabó la suerte.', 'Víctor': 'Despertó, pero ya era tarde.', Dulce: 'Se fue justo cuando agarraba ritmo.', Sofia: 'Buen inicio que no pudo sostener.',
+    'César': 'Tenía para mucho más. La salida más temprana que sorprende.', Paola: 'No encontró el ritmo.', Osmar: 'Apenas estaba calentando.', 'José': 'Le tocó abrir las salidas.'
+  };
+  function duelosDeSemana(w) { return marcas([w]); }
+  function semanaDestacada(t, k) {
+    const w = t.semanas[k - 1], m = duelosDeSemana(w), nom = function (i) { return esc(persona(t, i).nombre); }, l = [];
+    const mejor = Object.keys(m).filter(function (i) { return m[i].n >= 5; }).sort(function (a, b) { return m[b].v / m[b].n - m[a].v / m[a].n || m[b].v - m[a].v; })[0];
+    if (mejor) l.push('🌟 La figura: <b>' + nom(mejor) + '</b> ganó ' + m[mejor].v + ' de ' + m[mejor].n);
+    const eq = [0, 0];
+    Object.values(w.juegos || {}).forEach(function (j) { if (j.rondas && (j.ganador === 0 || j.ganador === 1)) eq[j.ganador]++; });
+    if (eq[0] + eq[1]) l.push('⚔️ Juegos por equipos: ' + esc(t.equipos[0].nombre) + ' ' + eq[0] + ' – ' + eq[1] + ' ' + esc(t.equipos[1].nombre));
+    const fuera = w.elim && w.elim.fuera, ac = marcas(t.semanas.slice(0, k)), pct = function (i) { return ac[i] && ac[i].n ? Math.round(ac[i].v * 100 / ac[i].n) : 0; };
+    if (fuera) {
+      const peor = (w.nominados || []).filter(function (i) { return i !== fuera && pct(i) < pct(fuera); }).sort(function (a, b) { return pct(a) - pct(b); })[0];
+      l.push(peor ? '😮 Sorpresa: salió ' + nom(fuera) + ' (' + pct(fuera) + '%) y se salvó ' + nom(peor) + ' (' + pct(peor) + '%)' : '📉 Salió quien tenía el porcentaje más bajo de los nominados');
+    }
+    return l;
+  }
+  function pintarGala(id) {
+    const t = datos.temporadas.find(function (x) { return x.id === id; });
+    if (!t) return '<a class="atras" href="#/">← Inicio</a>';
+    const atras = '<a class="atras" href="#/temporada/' + t.id + '">← ' + esc(t.nombre) + '</a><h1>🏆 GALA DE PREMIOS</h1>';
+    const filas = resumenTemporada(t).filas, fila = function (i) { return filas.find(function (a) { return a.p.id === i; }); };
+    const fuera = (t.etapa && t.etapa.fuera) || {}, fin = (t.etapa && t.etapa.final) || {};
+    const campeon = function (p) { return !!(fin[p.rama] && fin[p.rama].gana === p.id); };
+    // orden: eliminados por semana, luego 4.º, 3.º, 2.º y campeones
+    const orden = function (p) { if (p.eliminado) return p.eliminado; if (fuera[p.id]) return 1000 - fuera[p.id]; if (campeon(p)) return 2000; return 1500; };
+    const lista = t.participantes.slice().sort(function (a, b) { return orden(a) - orden(b); });
+    if (!lista.some(function (p) { return orden(p) !== 1500; })) return atras + '<div class="vacio">La gala se abre cuando haya eliminados.</div>';
+    const total = lista.length + 1; galaPaso = Math.max(0, Math.min(galaPaso, total - 1));
+    const nav = '<div class="fila"><button data-accion="gala" data-valor="' + (galaPaso - 1) + '"' + (galaPaso ? '' : ' disabled') + '>← Anterior</button><b>' + (galaPaso + 1) + ' de ' + total + '</b><button class="principal" data-accion="gala" data-valor="' + (galaPaso + 1) + '"' + (galaPaso < total - 1 ? '' : ' disabled') + '>Siguiente →</button></div>' +
+      (galaPaso ? '<div class="fila"><button data-accion="gala" data-valor="0">⏮ Volver al inicio</button></div>' : '');
+    const caja = function (h, borde) { return '<div style="background:var(--tarjeta);border-radius:16px;padding:16px;text-align:center;border:2px solid ' + (borde || '#44445F') + ';line-height:1.8">' + h + '</div>'; };
+    const rejilla = function (n, l) { return '<div style="display:grid;grid-template-columns:repeat(' + n + ',minmax(0,1fr));gap:12px">' + l.map(function (x) { return caja(x); }).join('') + '</div>'; };
+    if (galaPaso === lista.length) {   // premios finales
+      const top = function (titulo, f, texto) { const a = filas.slice().sort(function (x, y) { return f(y) - f(x); })[0]; return titulo + '<div class="titulo" style="font-size:24px">' + esc(a.p.nombre) + '</div>' + texto(a); };
+      return atras + rejilla(3, [
+        top('📈 Mejor efectividad', function (a) { return a.n ? a.v / a.n : 0; }, function (a) { return porc(a.v, a.n); }),
+        top('✅ Más victorias', function (a) { return a.v; }, function (a) { return a.v + ' victorias'; }),
+        top('🚀 Mejor racha', function (a) { return a.rachaMejor; }, function (a) { return a.rachaMejor + ' seguidas'; }),
+        top('🏆 Rey de los récords', function (a) { return a.rec; }, function (a) { return a.rec + ' récords'; }),
+        top('🎖️ Más logros', function (a) { return a.logros.filter(function (l) { return l.ok; }).length; }, function (a) { return a.logros.filter(function (l) { return l.ok; }).length + ' logros'; }),
+        top('⚡ Más tokens', function (a) { return a.tokens; }, function (a) { return a.tokens + ' tokens'; })
+      ]) + nav;
+    }
+    const p = lista[galaPaso], a = fila(p.id), c = t.equipos[p.equipo].color, nom = function (i) { return esc(persona(t, i).nombre); };
+    const etapa = !p.eliminado && orden(p) !== 1500;
+    const resumen = p.eliminado ? caja('<h2>📅 Lo más destacado de la semana ' + p.eliminado + '</h2>' + semanaDestacada(t, p.eliminado).join('<br>'), '#3DF5FF') :
+      etapa ? caja('<h2>' + (campeon(p) || !fuera[p.id] ? '🏆 La gran final' : '🛡️ Etapa individual') + '</h2>', '#FFD23F') : '';
+    let mejor = null;
+    t.semanas.forEach(function (w, i) { const m = duelosDeSemana(w)[p.id]; if (m && m.n >= 5 && (!mejor || m.v / m.n > mejor.v / mejor.n)) mejor = { v: m.v, n: m.n, s: i + 1 }; });
+    const con = {};
+    duelosEnOrden(t).forEach(function (d) { const o = d[0] === p.id ? d[1] : d[1] === p.id ? d[0] : null; if (o) { con[o] = con[o] || [0, 0]; con[o][d[0] === p.id ? 0 : 1]++; } });
+    const rival = Object.keys(con).sort(function (x, y) { return con[y][0] + con[y][1] - con[x][0] - con[x][1]; })[0];
+    const golden = t.semanas.filter(function (w) { return w.golden === p.id; }).length;
+    const nominado = t.semanas.filter(function (w) { return (w.nominados || []).indexOf(p.id) >= 0; }).length;
+    const lugar = campeon(p) ? '🏆 Campeón' + (p.rama === 'M' ? 'a' : '') : p.eliminado ? '💔 Salió en la semana ' + p.eliminado : fuera[p.id] ? fuera[p.id] + '.º lugar' : etapa ? '🥈 2.º lugar' : '✅ En competencia';
+    const nota = t.id === 'mxoid0yujito' && GALA_T1[p.nombre.trim()];
+    return atras + resumen + '<div style="text-align:center">' + avatar(t, p, true) + '<div class="titulo" style="font-size:40px;text-shadow:0 0 18px ' + c + '">' + nom(p.id) + '</div><div class="amarillo-txt">' + lugar + '</div>' + titulo(t, p) + '</div>' +
+      rejilla(4, ['<b class="titulo" style="font-size:26px">' + porc(a.v, a.n) + '</b><br>efectividad', '<b class="titulo" style="font-size:26px">' + a.v + '</b><br>victorias de ' + a.n, '<b class="titulo" style="font-size:26px">' + a.rachaMejor + '</b><br>mejor racha', '<b class="titulo" style="font-size:26px">' + a.logros.filter(function (l) { return l.ok; }).length + '</b><br>logros']) +
+      rejilla(2, ['🌟 <b>Su mejor semana</b><br>' + (mejor ? 'Semana ' + mejor.s + ': ganó ' + mejor.v + ' de ' + mejor.n : '—'), '⚔️ <b>Su gran rival</b><br>' + (rival ? nom(rival) + ': ' + con[rival][0] + ' – ' + con[rival][1] : '—'),
+        '🎖️ <b>Vitrina</b><br>🥇 ' + a.oro + ' · 🥈 ' + a.plata + ' · 🥉 ' + a.bronce + ' · ⚡ ' + a.tokens, '👑 <b>Golden One:</b> ' + golden + '<br>❗ <b>Veces nominado:</b> ' + nominado]) +
+      (nota ? caja(nota, '#FFD23F') : '') + (p.eliminado ? salida(t, p) : '') + nav;
+  }
+
   function pintarAtleta(tid, pid) {
     const t = datos.temporadas.find(function (x) { return x.id === tid; });
     const a = t && resumenTemporada(t).filas.find(function (x) { return x.p.id === pid; });
@@ -2203,6 +2274,7 @@
     else if (ruta[0] === 'temporada' && ruta[2] === 'historia') app.innerHTML = pintarHistoria(ruta[1]);
     else if (ruta[0] === 'temporada' && ruta[2] === 'metas') app.innerHTML = pintarMetas(ruta[1]);
     else if (ruta[0] === 'temporada' && ruta[2] === 'todos') app.innerHTML = pintarTodos(ruta[1]);
+    else if (ruta[0] === 'temporada' && ruta[2] === 'gala') app.innerHTML = pintarGala(ruta[1]);
     else if (ruta[0] === 'temporada' && ruta[2] === 'cementerio') app.innerHTML = pintarCementerio(ruta[1]);
     else if (ruta[0] === 'atleta') app.innerHTML = pintarAtleta(ruta[1], ruta[2]);
     else if (ruta[0] === 'nueva') { if (!borrador || borrador.tipo) { borrador = nuevoBorrador(); if (estiloElegido) { borrador.par = estiloElegido; estiloElegido = null; } } app.innerHTML = pintarNueva(); }
@@ -2268,6 +2340,7 @@
       }));
       mensaje = 'Se agregaron ' + si.length + ' invitados.';
     }
+    else if (accion === 'gala') galaPaso = Number(v);
     else if (accion === 'par') { borrador.par = v; borrador.lista.forEach(function (p) { p.equipo = null; }); mensaje = 'Cambiaste los colores: elige de nuevo el equipo de cada uno.'; }
     else if (accion === 'rama') borrador.rama = v;
     else if (accion === 'equipoNuevo') borrador.equipo = v === '' ? null : Number(v);
