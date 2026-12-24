@@ -2148,7 +2148,48 @@
       p.replaceChild(marco, n);
     });
   }
-  function pintar() { dibujar(); resaltarEmojis(); balancear(); celebrar(); }
+  // En las tablas, el bloque avatar + nombre queda centrado y todos los avatares en la misma línea
+  function alinear() {
+    if (!document.getElementById('centrado')) {
+      const st = document.createElement('style'); st.id = 'centrado';
+      st.textContent = '#app .ronda,#app .hito,#app .lapida,#app .columna,#app .logro-grande{text-align:center}#app .ronda h2{text-align:center}#app .quienes,#app .cab-logro,#app .logros{justify-content:center}#app .lapida span{font-size:13px;white-space:nowrap}';
+      document.head.appendChild(st);
+    }
+    // cementerio: centrado, y si la última fila queda corta, también va al centro
+    const l = document.querySelector('#app .lapida');
+    if (l) { const caja = l.parentNode, n = caja.children.length, cols = Math.ceil(n / Math.ceil(n / 7)); caja.style.display = 'flex'; caja.style.flexWrap = 'wrap'; caja.style.justifyContent = 'center';
+      Array.prototype.forEach.call(caja.children, function (c) { c.style.width = 'calc((100% - ' + (cols - 1) * 16 + 'px) / ' + cols + ' - 2px)'; c.style.minWidth = '150px'; }); caja.style.gap = '16px'; }
+    // botones de semanas: en filas parejas
+    document.querySelectorAll('#app div').forEach(function (d) {
+      const n = d.children.length;
+      if (n < 9 || !/^Semana 1\b/.test(d.children[0].textContent.trim()) || !/^(A|BUTTON)$/.test(d.children[0].tagName)) return;
+      const filas = Math.ceil(n * 150 / (d.clientWidth || 1200));
+      d.style.display = 'grid'; d.style.gap = '10px'; d.style.gridTemplateColumns = 'repeat(' + Math.ceil(n / filas) + ',minmax(0,1fr))';
+    });
+    document.querySelectorAll('#app table').forEach(function (tabla) {
+      const cols = {};
+      tabla.querySelectorAll('td').forEach(function (td) {
+        if (!td.querySelector('.avatar')) return;
+        const caja = document.createElement('span');
+        caja.style.cssText = 'display:inline-block;text-align:left;white-space:nowrap';
+        while (td.firstChild) caja.appendChild(td.firstChild);
+        td.appendChild(caja);
+        (cols[td.cellIndex] = cols[td.cellIndex] || []).push(caja);
+      });
+      Object.values(cols).forEach(function (cajas) {
+        const ancho = Math.ceil(Math.max.apply(null, cajas.map(function (c) { return c.getBoundingClientRect().width; })));
+        if (ancho) cajas.forEach(function (c) { c.style.width = ancho + 'px'; });
+      });
+    });
+    // los bloques plegados se miden al abrirlos
+    document.querySelectorAll('#app details').forEach(function (d) { d.ontoggle = function () { if (d.open) { d.querySelectorAll('td > span').forEach(function (c) { c.style.width = ''; }); medir(d); } }; });
+  }
+  function medir(zona) {
+    const cols = {};
+    zona.querySelectorAll('td > span').forEach(function (c) { if (c.querySelector('.avatar')) (cols[c.parentNode.cellIndex] = cols[c.parentNode.cellIndex] || []).push(c); });
+    Object.values(cols).forEach(function (l) { const w = Math.ceil(Math.max.apply(null, l.map(function (c) { return c.getBoundingClientRect().width; }))); l.forEach(function (c) { c.style.width = w + 'px'; }); });
+  }
+  function pintar() { dibujar(); resaltarEmojis(); balancear(); alinear(); celebrar(); }
   function dibujar() {
     const ruta = location.hash.replace(/^#\/?/, '').split('/');
     if (ruta[0] !== 'atleta' && location.hash) origen = location.hash;
