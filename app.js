@@ -1584,11 +1584,13 @@
     const nom = function (i) { return esc(persona(t, i).nombre); };
     if (e && e.fuera === p.id) {
       const otros = (w.nominados || []).filter(function (i) { return i !== p.id; });
-      return '<div class="ronda"><h2>💔 Salió en la semana ' + n + (p.antes ? ' (regresó en el repechaje)' : '') + '</h2><div>Duelo de eliminación contra ' + otros.map(nom).join(' y ') + '</div><div>' +
+      return '<div class="ronda"><h2>⚔️ Salió en la semana ' + n + (p.antes ? ' (regresó en el repechaje)' : '') + '</h2><div style="display:grid;grid-template-columns:repeat(' + Math.max(otros.length, 1) + ',minmax(0,1fr));gap:12px">' +
         otros.map(function (o) {
           const gano = e.reg.filter(function (x) { return x[0] === p.id && x[1] === o; }).length, perdio = e.reg.filter(function (x) { return x[0] === o && x[1] === p.id; }).length;
-          return 'Contra ' + nom(o) + ': ganó ' + gano + ', perdió ' + perdio;
-        }).join(' · ') + '</div>' + (e.reg.length ? '<div>Su última carrera la perdió contra ' + nom((e.reg.filter(function (x) { return x[1] === p.id; }).slice(-1)[0] || [p.id])[0]) + '</div>' : '') + '</div>';
+          const ult = e.reg.filter(function (x) { return x[1] === p.id; }).slice(-1)[0];
+          return '<div style="background:var(--fondo);border-radius:12px;padding:12px;text-align:center">' + nom(p.id) + ' vs ' + nom(o) + '<div class="titulo" style="font-size:36px;color:' + (gano > perdio ? '#7CF29C' : gano < perdio ? '#FF6B93' : '#FFD23F') + '">' + gano + ' – ' + perdio + '</div>' +
+            (ult && ult[0] === o ? '💔 Ahí se quedó' : gano > perdio ? 'Lo dominó' : gano < perdio ? 'Se le complicó' : 'Parejos') + '</div>';
+        }).join('') + '</div></div>';
     }
     const lugar = t.etapa && t.etapa.fuera && t.etapa.fuera[p.id];
     return lugar ? '<div class="ronda"><h2>💔 Salió en la etapa individual: ' + lugar + '.º lugar</h2></div>' : '';
@@ -1600,10 +1602,20 @@
     if (!a) return volver() + '<div class="vacio">No encontré a ese atleta.</div>';
     const c = t.equipos[a.p.equipo].color, pr = premios(t)[pid];
     const dato = function (titulo, valor) { return '<div class="carta"><span>' + titulo + '</span><b>' + valor + '</b></div>'; };
-    return volver() + '<div class="fila">' + avatar(t, a.p, true) + '</div><h1 style="color:' + c + '">' + marca(a.p.rama) + esc(a.p.nombre) + '</h1><div class="aviso">' + esc(t.nombre) + ' · Equipo ' + esc(t.equipos[a.p.equipo].nombre) + '</div>' +
-      '<div class="cartas cuatro">' + dato('🏁 Carreras', a.n) + dato('✅ Victorias', a.v) + dato('❌ Derrotas', a.n - a.v) + dato('📈 Efectividad', porc(a.v, a.n)) + dato('🏆 Récords semanales', a.rec) + dato('💔 Eliminaciones', a.en ? porc(a.ev, a.en) : '—') +
-      dato('Medallas 🥇 🥈 🥉', a.oro + ' · ' + a.plata + ' · ' + a.bronce) + dato('Transferibles 🌟', a.trans) + dato('Tokens ⚡', a.tokens) +
-      dato('🔥 Racha actual', a.rachaActual) + dato('🚀 Mejor racha', a.rachaMejor) + dato('🏅 Logros', a.logros.filter(function (l) { return l.ok; }).length + ' de ' + a.logros.length) + '</div>' +
+    const ef = a.n ? a.v * 100 / a.n : 0, lugar = t.etapa && t.etapa.fuera && t.etapa.fuera[pid];
+    const estado = a.campeon ? '🏆 Campeón de la temporada' : a.p.eliminado ? '💔 Eliminado en la semana ' + a.p.eliminado : lugar ? '💔 ' + lugar + '.º lugar en la etapa individual' : '✅ En competencia';
+    const panel = function (titulo, borde, filas) {
+      return '<div style="background:var(--tarjeta);border-radius:16px;padding:16px;border-top:5px solid ' + borde + '"><h2 style="margin-bottom:6px">' + titulo + '</h2>' + filas.map(function (f) {
+        return '<div style="display:flex;justify-content:space-between;gap:8px;padding:5px 0"><span>' + f[0] + '</span><b' + (f[2] ? ' style="color:' + f[2] + '"' : '') + '>' + f[1] + '</b></div>'; }).join('') + '</div>';
+    };
+    return volver() + '<div style="display:flex;align-items:center;gap:20px;flex-wrap:wrap;padding:22px;border-radius:20px;border:3px solid ' + c + ';background:linear-gradient(90deg,' + c + '44,var(--tarjeta))">' + avatar(t, a.p, true) +
+      '<div><h1 style="text-align:left;animation:none;text-shadow:0 0 18px ' + c + '">' + marca(a.p.rama) + esc(a.p.nombre) + '</h1><div class="amarillo-txt">' + esc(t.nombre) + ' · Equipo ' + esc(t.equipos[a.p.equipo].nombre) + '</div><div>' + estado + '</div>' + titulo(t, a.p) + '</div>' +
+      '<div style="margin-left:auto;text-align:center"><div class="titulo" style="font-size:44px">' + porc(a.v, a.n) + '</div>efectividad</div></div>' +
+      '<div style="height:12px;border-radius:6px;background:#2A2A45"><div style="height:12px;border-radius:6px;width:' + ef + '%;background:' + c + '"></div></div>' +
+      '<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px">' +
+      panel('🏁 En la pista', '#3DF5FF', [['Carreras', a.n], ['Victorias', a.v, '#7CF29C'], ['Derrotas', a.n - a.v, '#FF6B93'], ['Récords semanales', a.rec]]) +
+      panel('🏅 Vitrina', '#FFD23F', [['🥇 🥈 🥉', a.oro + ' · ' + a.plata + ' · ' + a.bronce], ['Transferibles', a.trans], ['Tokens', a.tokens], ['Logros', a.logros.filter(function (l) { return l.ok; }).length + ' de ' + a.logros.length]]) +
+      panel('🔥 Momentos', '#7CF29C', [['Mejor racha', a.rachaMejor], ['Racha actual', a.rachaActual], ['En eliminación', a.en ? porc(a.ev, a.en) : '—']]) + '</div>' +
       salida(t, a.p) + tablaSemanal(t, a) + tablaDirectos(t, pid) +
       '<div class="ronda"><h2>🏅 Logros</h2><div class="logros">' + a.logros.map(function (l) { return '<span class="trofeo ' + (l.ok ? 'ok' : 'no') + '" title="' + esc(l.desc) + '"><span class="emo-logro">' + (l.ok ? l.icono : '🔒') + '</span><b>' + esc(l.nombre) + '</b><small>' + esc(l.desc) + '</small></span>'; }).join('') + '</div></div>';
   }
