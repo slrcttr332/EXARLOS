@@ -2260,6 +2260,10 @@
     zona.querySelectorAll('td > span').forEach(function (c) { if (c.querySelector('.avatar')) (cols[c.parentNode.cellIndex] = cols[c.parentNode.cellIndex] || []).push(c); });
     Object.values(cols).forEach(function (l) { const w = Math.ceil(Math.max.apply(null, l.map(function (c) { return c.getBoundingClientRect().width; }))); l.forEach(function (c) { c.style.width = w + 'px'; }); });
   }
+  // En teléfono: solo consulta, en una o dos columnas
+  const estiloTel = document.createElement('style');
+  estiloTel.textContent = '@media (max-width:700px){#app{padding:12px 10px 60px;gap:12px;overflow-x:hidden}#app h1{font-size:28px}#app h2{font-size:18px}#app [data-accion]:not([data-accion="menutab"]):not([data-accion="filtro"]):not([data-accion="semana"]):not([data-accion="gala"]):not([data-accion="grafatl"]):not([data-accion="carair"]):not([data-accion="caratemp"]):not([data-accion="meta"]),#app input,#app a[href*="/competencias"],#app a[href*="/cronograma"],#app a[href*="/etapa"],#app a[href="#/nueva"],#app a[href="#/nueva"] ~ h2.subtitulo:first-of-type,#app .fila:has(>[data-campo]),#app h2:has(+ div>[data-accion="estilo"]){display:none!important}#app .tarjetas,#app .columnas,#app .dias,#app .hitos,#app .logros{grid-template-columns:minmax(0,1fr)!important}#app [style*="grid-template-columns"],#app .atletas,#app .cartas,#app .menu,#app .accesos,#app .podio{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px}#app .lapida{width:calc(50% - 10px)!important;min-width:0!important}#app table{display:block;overflow-x:auto;max-width:100%;font-size:13px}#app .marcador{font-size:18px;gap:10px}#app select{max-width:100%}#app .fila{gap:8px}#app .filtros .fila{grid-auto-flow:row;grid-template-columns:repeat(3,minmax(0,1fr))}#app button,#app .btn{padding:0 12px;font-size:14px}}';
+  document.head.appendChild(estiloTel);
   function pintar() { dibujar(); resaltarEmojis(); balancear(); alinear(); celebrar(); }
   function dibujar() {
     const ruta = location.hash.replace(/^#\/?/, '').split('/');
