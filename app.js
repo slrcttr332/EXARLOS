@@ -2324,7 +2324,42 @@
   const estiloTel = document.createElement('style');
   estiloTel.textContent = '@media (max-width:700px){#app{padding:12px 10px 60px;gap:12px;overflow-x:hidden}#app h1{font-size:28px}#app h2{font-size:18px}#app [data-accion]:not([data-accion="menutab"]):not([data-accion="filtro"]):not([data-accion="semana"]):not([data-accion="gala"]):not([data-accion="grafatl"]):not([data-accion="carair"]):not([data-accion="caratemp"]):not([data-accion="meta"]),#app input,#app a[href*="/competencias"],#app a[href*="/cronograma"],#app a[href*="/etapa"],#app a[href="#/nueva"],#app a[href="#/nueva"] ~ h2.subtitulo:first-of-type,#app .fila:has(>[data-campo]),#app h2:has(+ div>[data-accion="estilo"]){display:none!important}#app .tarjetas,#app .columnas,#app .dias,#app .hitos,#app .logros{grid-template-columns:minmax(0,1fr)!important}#app [style*="grid-template-columns"],#app .atletas,#app .cartas,#app .menu,#app .accesos,#app .podio{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px}#app .lapida{width:calc(50% - 10px)!important;min-width:0!important}#app table{display:block;overflow-x:auto;max-width:100%;font-size:13px}#app .marcador{font-size:18px;gap:10px}#app select{max-width:100%}#app .fila{gap:8px}#app .filtros .fila{grid-auto-flow:row;grid-template-columns:repeat(3,minmax(0,1fr))}#app button,#app .btn{padding:0 12px;font-size:14px}}';
   document.head.appendChild(estiloTel);
-  function pintar() { dibujar(); resaltarEmojis(); balancear(); alinear(); celebrar(); }
+  // Botón de actualizar (solo teléfono), filtro resaltado y encabezados que te siguen
+  (function () {
+    const st = document.createElement('style');
+    st.textContent = '#actualizar{display:none}@media (max-width:700px){#actualizar{display:inline-flex;position:fixed;right:10px;top:10px;z-index:60;min-height:42px;padding:0 14px}}' +
+      '#app .filtros button.activo{background:#FFD23F;border-color:#FFD23F;color:#0B0B18;box-shadow:0 0 18px #FFD23F}#app .filtros button.activo::before{content:"✔\\00a0"}' +
+      '#app th.marcada{background:#FFD23F!important;color:#0B0B18!important}#app td.marcada{background:#4A3D0C!important;font-weight:700}' +
+      '#app th{position:relative;z-index:5;background:#0B0B18}';
+    document.head.appendChild(st);
+    const b = document.createElement('button');
+    b.id = 'actualizar'; b.textContent = '🔄 Actualizar';
+    b.onclick = function () { b.textContent = '⏳'; location.reload(); };
+    document.body.appendChild(b);
+  })();
+  function marcarColumna() {
+    const activo = Array.from(document.querySelectorAll('#app .filtros button.activo')).map(function (x) { return x.textContent; }).join(' ');
+    const claves = { Efectividad: ['Efectividad'], Victorias: ['Victorias'], Carreras: ['Carreras'], 'Récords': ['Récords'], Medallas: ['🥇', '🥈', '🥉'], Tokens: ['Tokens'] };
+    const clave = Object.keys(claves).find(function (k) { return activo.indexOf(k) >= 0; });
+    if (!clave) return;
+    document.querySelectorAll('#app table').forEach(function (t) {
+      Array.from(t.querySelectorAll('th')).forEach(function (th) {
+        if (!claves[clave].some(function (p) { return th.textContent.indexOf(p) >= 0; })) return;
+        t.querySelectorAll('tr').forEach(function (tr) { const c = tr.children[th.cellIndex]; if (c) c.classList.add('marcada'); });
+      });
+    });
+  }
+  function fijarEncabezados() {
+    document.querySelectorAll('#app table').forEach(function (t) {
+      const ths = t.querySelectorAll('th');
+      if (!ths.length) return;
+      const r = t.getBoundingClientRect(), alto = ths[0].offsetHeight;
+      const baja = Math.max(0, Math.min(-r.top, r.height - alto * 2));
+      ths.forEach(function (th) { th.style.top = baja + 'px'; });
+    });
+  }
+  window.addEventListener('scroll', fijarEncabezados, { passive: true });
+  function pintar() { dibujar(); resaltarEmojis(); balancear(); alinear(); marcarColumna(); fijarEncabezados(); celebrar(); }
   function dibujar() {
     const ruta = location.hash.replace(/^#\/?/, '').split('/');
     if (ruta[0] !== 'atleta' && location.hash) origen = location.hash;
