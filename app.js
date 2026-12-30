@@ -140,7 +140,7 @@
     const hayE = t.etapa || etapaLista(t);
     const grupos = [
       ['jugar', '⚔️ Jugar', [['cronograma', '🗓️ Cronograma'], ['competencias', '⚔️ Competencias'], ['etapa', hayE ? '🛡️ Etapa individual' : '🔒 Etapa individual', !hayE], ['resumen', '📋 Resúmenes']]],
-      ['stats', '📊 Estadísticas', [['#/general', '🏅 Salón general'], ['graficas', '📈 Gráficas'], ['guerra', '🆚 Guerra de equipos'], ['todos', '🕸️ Todos contra todos'], ['logros', '🏅 Logros']]],
+      ['stats', '📊 Estadísticas', [['#/general', '🏅 Salón general'], ['graficas', '📈 Gráficas'], ['guerra', '🆚 Guerra de equipos'], ['competencia', '🏁 Por competencia'], ['todos', '🕸️ Todos contra todos'], ['logros', '🏅 Logros']]],
       ['historia', '🏛️ Historia', [['metas', '🎯 Metas'], ['historia', '📖 Historia'], ['cementerio', '🪦 Cementerio'], ['gala', '🏆 Gala']]]
     ];
     const g = grupos.find(function (x) { return x[0] === menuGrupo; }) || grupos[0];
@@ -152,9 +152,9 @@
   }
 
   // Títulos de la Temporada 1, solo por diversión
-  const TITULOS = { mxy879x5c9ke: {"Norma": "La reina absoluta", "Omar": "A prueba de domingos", "Gustavo": "El incansable", "Yara": "La corona a un paso", "Paulo": "El guerrero del podio", "Albores": "La intocable de oro", "Fabián": "El candidato silencioso", "Wendy": "La gran resurrección", "Armando": "A las puertas", "Tamara": "Cinco domingos y contando", "Hanny": "Merecía más", "Héctor": "El que volvió por más", "Ingrid": "Dueña del domingo", "Daniel": "El refuerzo peleador", "Mauricio": "Un domingo bastó", "Romina": "La gran injusticia", "Pulido": "El destello más brillante", "Flores": "El sobreviviente", "Michell": "Hueso duro", "Abril": "Luchó hasta el final", "Elías": "De más a menos", "Liliana": "Llegó tarde, se fue pronto", "Alejandro": "El paso fugaz", "Erick": "Sin tiempo de adaptarse", "Ivori": "No despegó", "Marco": "Apenas agarraba vuelo", "Valeria": "Adiós temprano", "Giancarlo": "El primero en despedirse"}, mxoid0yujito: {"Santiago": "El rey de la temporada", "Geo": "La campeona constante", "Alexis": "La corona que se escapó", "Dani": "La rival a la altura", "Ubaldo": "Siete vidas", "Camila": "De menos a más", "David": "El que aprovechó su momento", "Leilani": "La hueso duro de roer", "Luna": "A un paso", "Luis Mario": "El gran ausente", "Azul": "La luchadora discreta", "Arturo": "Se apagó la chispa", "Majo": "La promesa", "Leonardo": "El colado", "Allison": "La caída libre", "Mafer": "Sin despegar", "Alan": "El eterno nominado", "Víctor": "Despertó tarde", "Dulce": "El vuelo cortado", "Sofia": "El buen inicio", "César": "La gran injusticia", "Paola": "No encontró el ritmo", "Osmar": "Apenas calentaba", "José": "El primero en caer"} };
+  const TITULOS = {"mxoid0yujito": {"mxoi3xjvmmmu": "El buen inicio", "mxoi45kdo6nk": "La corona que se escapó", "mxoi4c1kjfwc": "El rey de la temporada", "mxoi4gy5pwgd": "Apenas calentaba", "mxoi4l35dq3c": "El primero en caer", "mxoi4ptwwcdk": "El eterno nominado", "mxoi4up4n5pm": "Despertó tarde", "mxoi4x57yyf6": "Siete vidas", "mxoi6tr50750": "El que aprovechó su momento", "mxoi6x6begh7": "Se apagó la chispa", "mxoi6ztgnwg6": "La gran injusticia", "mxoi76cskftr": "La caída libre", "mxoi7agy8t5d": "El vuelo cortado", "mxoi7fr7gaf7": "A un paso", "mxoi7ig6bls9": "La promesa", "mxoi7nkzhd4s": "Sin despegar", "mxoi7ph6514a": "No encontró el ritmo", "mxoi7rr6lc8z": "La rival a la altura", "mxoi7ub8frgc": "La campeona constante", "mxoi7w90khov": "De menos a más", "mxsnnjl3ne3d": "La hueso duro de roer", "mxsnnq8eodpd": "La luchadora discreta", "mxsnnvgj5fsd": "El colado", "mxsnoqgx4m2w": "El gran ausente"}, "mxy879x5c9ke": {"mxy5ae87zoqg": "El sobreviviente", "mxy5b89zeuun": "El guerrero del podio", "mxy5jkxg1rp3": "De más a menos", "mxy5jml0695t": "Un domingo bastó", "mxy5jpuocbt3": "El que volvió por más", "mxy5kaiis8am": "El candidato silencioso", "mxy5kbortuv8": "A prueba de domingos", "mxy5kd7x3sqt": "El incansable", "mxy7zz2tha8k": "El primero en despedirse", "mxy80d2govwy": "La intocable de oro", "mxy80e4pjd32": "La reina absoluta", "mxy80h50wo0s": "La gran injusticia", "mxy80jf6do6b": "Adiós temprano", "mxy80nnw1yb6": "El destello más brillante", "mxy80zmlft54": "La corona a un paso", "mxy8120seawa": "No despegó", "mxy815llmcz6": "Merecía más", "mxy81kf8c3l8": "Hueso duro", "mxy84cz8eq9o": "Luchó hasta el final", "mxy86xzkbjzc": "Apenas agarraba vuelo", "my13mutq2zxg": "Dueña del domingo", "my13n25dkxiv": "Cinco domingos y contando", "my13n9yxh8i6": "A las puertas", "my13noqlon7a": "Sin tiempo de adaptarse", "my14s0a7ng5y": "El refuerzo peleador", "my14s5zfnc6b": "El paso fugaz", "my14saxoiqwa": "La gran resurrección", "my14sfgpx9w3": "Llegó tarde, se fue pronto"}};
   function titulo(t, p) {
-    const x = TITULOS[t.id] && TITULOS[t.id][p.nombre.trim()];
+    const x = TITULOS[t.id] && TITULOS[t.id][p.id];
     return x ? '<div style="margin-top:8px;padding-top:6px;border-top:1px dashed #44445F;color:#FFD23F;font-style:italic;font-size:14px;text-align:center">“' + x + '”</div>' : '';
   }
 
@@ -1660,13 +1660,7 @@
 
   // ===== Gala de premios: repaso 1 por 1 en orden de salida =====
   let galaPaso = 0;
-  const GALA_T1 = {
-    Santiago: 'Dominó la temporada y levantó el título.', Geo: 'Constante como pocos: casi no pisó la eliminación y fue campeona.', Alexis: 'Nunca fue nominado y se quedó a un paso de la corona.', Dani: 'Peleó la final contra Geo en una rivalidad parejísima.',
-    Ubaldo: 'Sobrevivió una y otra vez hasta subir al podio.', Camila: 'Fue de menos a más y cerró fuerte.', David: 'Aprovechó sus mejores momentos para asegurar su lugar.', Leilani: 'La gran sorpresa: llegó más lejos de lo que muchos esperaban.',
-    Luna: 'Le ganaba la serie a Geo y se fue en la orilla.', 'Luis Mario': 'Tenía números de finalista. Su salida dolió.', Azul: 'Sin hacer mucho ruido, llegó muy lejos.', Arturo: 'Empezó muy fuerte y se fue apagando.', Majo: 'Arrancó como promesa, pero perdió fuerza.', Leonardo: 'Contra los números, aguantó hasta la semana 11.',
-    Allison: 'Tenía nivel para más, pero se desplomó.', Mafer: 'Pareja toda la temporada, sin lograr despegar.', Alan: 'Visitante frecuente del domingo, hasta que se acabó la suerte.', 'Víctor': 'Despertó, pero ya era tarde.', Dulce: 'Se fue justo cuando agarraba ritmo.', Sofia: 'Buen inicio que no pudo sostener.',
-    'César': 'Tenía para mucho más. La salida más temprana que sorprende.', Paola: 'No encontró el ritmo.', Osmar: 'Apenas estaba calentando.', 'José': 'Le tocó abrir las salidas.'
-  };
+  const GALA_T1 = {"mxoi3xjvmmmu": "Buen inicio que no pudo sostener.", "mxoi45kdo6nk": "Nunca fue nominado y se quedó a un paso de la corona.", "mxoi4c1kjfwc": "Dominó la temporada y levantó el título.", "mxoi4gy5pwgd": "Apenas estaba calentando.", "mxoi4l35dq3c": "Le tocó abrir las salidas.", "mxoi4ptwwcdk": "Visitante frecuente del domingo, hasta que se acabó la suerte.", "mxoi4up4n5pm": "Despertó, pero ya era tarde.", "mxoi4x57yyf6": "Sobrevivió una y otra vez hasta subir al podio.", "mxoi6tr50750": "Aprovechó sus mejores momentos para asegurar su lugar.", "mxoi6x6begh7": "Empezó muy fuerte y se fue apagando.", "mxoi6ztgnwg6": "Tenía para mucho más. La salida más temprana que sorprende.", "mxoi76cskftr": "Tenía nivel para más, pero se desplomó.", "mxoi7agy8t5d": "Se fue justo cuando agarraba ritmo.", "mxoi7fr7gaf7": "Le ganaba la serie a Geo y se fue en la orilla.", "mxoi7ig6bls9": "Arrancó como promesa, pero perdió fuerza.", "mxoi7nkzhd4s": "Pareja toda la temporada, sin lograr despegar.", "mxoi7ph6514a": "No encontró el ritmo.", "mxoi7rr6lc8z": "Peleó la final contra Geo en una rivalidad parejísima.", "mxoi7ub8frgc": "Constante como pocos: casi no pisó la eliminación y fue campeona.", "mxoi7w90khov": "Fue de menos a más y cerró fuerte.", "mxsnnjl3ne3d": "La gran sorpresa: llegó más lejos de lo que muchos esperaban.", "mxsnnq8eodpd": "Sin hacer mucho ruido, llegó muy lejos.", "mxsnnvgj5fsd": "Contra los números, aguantó hasta la semana 11.", "mxsnoqgx4m2w": "Tenía números de finalista. Su salida dolió."};
   function duelosDeSemana(w) { return marcas([w]); }
   function semanaDestacada(t, k) {
     const w = t.semanas[k - 1], m = duelosDeSemana(w), nom = function (i) { return esc(persona(t, i).nombre); }, l = [];
@@ -1721,7 +1715,7 @@
     const golden = t.semanas.filter(function (w) { return w.golden === p.id; }).length;
     const nominado = t.semanas.filter(function (w) { return (w.nominados || []).indexOf(p.id) >= 0; }).length;
     const lugar = campeon(p) ? '🏆 Campeón' + (p.rama === 'M' ? 'a' : '') : p.eliminado ? '💔 Salió en la semana ' + p.eliminado : fuera[p.id] ? fuera[p.id] + '.º lugar' : etapa ? '🥈 2.º lugar' : '✅ En competencia';
-    const nota = t.id === 'mxoid0yujito' && GALA_T1[p.nombre.trim()];
+    const nota = t.id === 'mxoid0yujito' && GALA_T1[p.id];
     return atras + resumen + '<div style="text-align:center">' + avatar(t, p, true) + '<div class="titulo" style="font-size:40px;text-shadow:0 0 18px ' + c + '">' + nom(p.id) + '</div><div class="amarillo-txt">' + lugar + '</div>' + titulo(t, p) + '</div>' +
       rejilla(4, ['<b class="titulo" style="font-size:26px">' + porc(a.v, a.n) + '</b><br>efectividad', '<b class="titulo" style="font-size:26px">' + a.v + '</b><br>victorias de ' + a.n, '<b class="titulo" style="font-size:26px">' + a.rachaMejor + '</b><br>mejor racha', '<b class="titulo" style="font-size:26px">' + a.logros.filter(function (l) { return l.ok; }).length + '</b><br>logros']) +
       rejilla(2, ['🌟 <b>Su mejor semana</b><br>' + (mejor ? 'Semana ' + mejor.s + ': ganó ' + mejor.v + ' de ' + mejor.n : '—'), '⚔️ <b>Su gran rival</b><br>' + (rival ? nom(rival) + ': ' + con[rival][0] + ' – ' + con[rival][1] : '—'),
@@ -2148,6 +2142,52 @@
       '<div class="aviso">Elige hasta 6 atletas para compararlos con los equipos.</div>' + '<div class="ronda">' + svg + leyenda + '</div>' + fichas;
   }
 
+  // ----- Estadísticas por competencia -----
+  const compTab = { ind: 'medalla', eq: 'ventaja' };
+  function datosCompetencia(t, tipo) {
+    const x = {}, de = function (id) { return x[id] || (x[id] = { id: id, v: 0, n: 0, a: 0, b: 0, c: 0, extra: [] }); };
+    const juegos = [0, 0];
+    t.semanas.forEach(function (w) {
+      Object.keys(w.juegos || {}).forEach(function (k) {
+        const j = w.juegos[k], d = k === 's3' ? 4 : Number(k.split('-')[0]), ev = w.eventos[d];
+        const cual = j.boveda ? 'boveda' : j.cofre ? 'cofre' : d === 5 ? 'sabado' : ev === 'super1' || ev === 'super2' ? 'super' : ev;
+        if (w.repe || cual !== tipo) return;
+        const duelos = (j.reg || []).slice();
+        (j.rondas || []).forEach(function (r) { (r.duelos || []).forEach(function (q) { if (q.ganador === 0 || q.ganador === 1) duelos.push(q.ganador ? [q.b, q.a] : [q.a, q.b]); }); });
+        duelos.forEach(function (q) { [].concat(q[0]).forEach(function (i) { de(i).v++; de(i).n++; }); [].concat(q[1]).forEach(function (i) { de(i).n++; }); });
+        if (j.rondas && (j.ganador === 0 || j.ganador === 1)) juegos[j.ganador]++;
+        if (j.champ) {
+          if (tipo === 'medalla' && /-T$/.test(k)) de(j.champ[0]).extra.push('transferible');
+          else if (tipo === 'medalla') { de(j.champ[0]).a++; de(j.champ[1]).b++; if (j.br) de(j.br).c++; }
+          else { de(j.champ[0]).a++; if (j.robo) de(j.champ[0]).extra.push('robó ' + j.robo.tipo); if (j.premio) de(j.champ[0]).extra.push(PREMIOS_COFRE[j.premio]); }
+        }
+      });
+    });
+    if (tipo === 'ruta') resumenTemporada(t).filas.forEach(function (f) { if (f.tokens) de(f.p.id).a = f.tokens; });
+    return { filas: Object.values(x), juegos: juegos };
+  }
+  function bloqueCompetencia(t, grupo, opciones) {
+    const tipo = compTab[grupo], r = datosCompetencia(t, tipo), ind = grupo === 'ind';
+    const titulos = tipo === 'medalla' ? ['🥇', '🥈', '🥉'] : tipo === 'ruta' ? ['⚡ Tokens'] : ind ? ['🏆 Veces ganada'] : [];
+    const pct = function (f) { return f.n ? f.v / f.n : 0; };
+    r.filas.sort(function (p, q) { return q.a - p.a || q.b - p.b || q.c - p.c || q.v - p.v || pct(q) - pct(p); });
+    const nom = function (f) { const p = persona(t, f.id); return avatar(t, p) + ' ' + esc(p.nombre); };
+    const tabs = '<div class="fila">' + opciones.map(function (o) { return '<button class="' + (o[0] === tipo ? 'activo' : '') + '" data-accion="comptab" data-clave="' + grupo + '" data-valor="' + o[0] + '">' + o[1] + '</button>'; }).join('') + '</div>';
+    if (!r.filas.length) return tabs + '<div class="vacio">Esta competencia todavía no se ha jugado en la temporada.</div>';
+    const podio = '<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px">' + r.filas.slice(0, 3).map(function (f, i) {
+      return '<div style="background:var(--tarjeta);border:2px solid ' + ['#FFD23F', '#C9CED6', '#E08A4A'][i] + ';border-radius:16px;padding:14px;text-align:center;line-height:2">' + ['🥇 1.º', '🥈 2.º', '🥉 3.º'][i] + '<br>' + nom(f) + '<br>' + f.v + ' duelos ganados' + (ind ? '<br><b>' + (tipo === 'medalla' ? f.a + ' oros' : tipo === 'ruta' ? f.a + ' tokens' : f.a + ' veces') + '</b>' : '') + '</div>'; }).join('') + '</div>';
+    const extra = tipo === 'boveda' || tipo === 'cofre';
+    return tabs + (ind ? '' : '<div class="aviso">Juegos ganados: ' + esc(t.equipos[0].nombre) + ' ' + r.juegos[0] + ' – ' + r.juegos[1] + ' ' + esc(t.equipos[1].nombre) + '</div>') + podio +
+      '<div class="ancho"><table><tr><th>#</th><th>Atleta</th>' + titulos.map(function (h) { return '<th>' + h + '</th>'; }).join('') + '<th>Duelos</th><th>Ganados</th><th>Porcentaje</th>' + (extra ? '<th>Premios</th>' : '') + '</tr>' +
+      r.filas.map(function (f, i) { return '<tr><td>' + (i + 1) + '</td><td>' + nom(f) + '</td>' + [f.a, f.b, f.c].slice(0, titulos.length).map(function (v) { return '<td>' + v + '</td>'; }).join('') + '<td>' + f.n + '</td><td>' + f.v + '</td><td>' + porc(f.v, f.n) + '</td>' + (extra ? '<td>' + (f.extra.join(', ') || '—') + '</td>' : '') + '</tr>'; }).join('') + '</table></div>';
+  }
+  function pintarPorCompetencia(id) {
+    const t = datos.temporadas.find(function (x) { return x.id === id; });
+    if (!t) return '<a class="atras" href="#/">← Inicio</a>';
+    return '<a class="atras" href="#/temporada/' + t.id + '">← ' + esc(t.nombre) + '</a><h1>🏁 POR COMPETENCIA</h1>' +
+      bloqueCompetencia(t, 'ind', [['medalla', '🏅 Medallas'], ['ruta', '⚡ Ruta'], ['boveda', '🔓 Bóveda'], ['cofre', '🎁 Cofre']]);
+  }
+
   function pintarGuerra(id) {
     const t = datos.temporadas.find(function (x) { return x.id === id; });
     if (!t) return '<a class="atras" href="#/">← Inicio</a><div class="vacio">No encontré esa temporada.</div>';
@@ -2324,7 +2364,7 @@
   }
   // En teléfono: solo consulta, en una o dos columnas
   const estiloTel = document.createElement('style');
-  estiloTel.textContent = '@media (max-width:700px){#app{padding:12px 10px 60px;gap:12px;overflow-x:hidden}#app h1{font-size:28px}#app h2{font-size:18px}#app [data-accion]:not([data-accion="menutab"]):not([data-accion="filtro"]):not([data-accion="semana"]):not([data-accion="gala"]):not([data-accion="grafatl"]):not([data-accion="carair"]):not([data-accion="caratemp"]):not([data-accion="meta"]),#app input,#app a[href*="/competencias"],#app a[href*="/cronograma"],#app a[href*="/etapa"],#app a[href="#/nueva"],#app a[href="#/nueva"] ~ h2.subtitulo:first-of-type,#app .fila:has(>[data-campo]),#app h2:has(+ div>[data-accion="estilo"]){display:none!important}#app .tarjetas,#app .columnas,#app .dias,#app .hitos,#app .logros{grid-template-columns:minmax(0,1fr)!important}#app [style*="grid-template-columns"],#app .atletas,#app .cartas,#app .menu,#app .accesos,#app .podio{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px}#app .lapida{width:calc(50% - 10px)!important;min-width:0!important}#app table{display:block;overflow-x:auto;max-width:100%;font-size:13px}#app .marcador{font-size:18px;gap:10px}#app select{max-width:100%}#app .fila{gap:8px}#app .filtros .fila{grid-auto-flow:row;grid-template-columns:repeat(3,minmax(0,1fr))}#app button,#app .btn{padding:0 12px;font-size:14px}}';
+  estiloTel.textContent = '@media (max-width:700px){#app{padding:12px 10px 60px;gap:12px;overflow-x:hidden}#app h1{font-size:28px}#app h2{font-size:18px}#app [data-accion]:not([data-accion="menutab"]):not([data-accion="filtro"]):not([data-accion="semana"]):not([data-accion="gala"]):not([data-accion="comptab"]):not([data-accion="grafatl"]):not([data-accion="carair"]):not([data-accion="caratemp"]):not([data-accion="meta"]),#app input,#app a[href*="/competencias"],#app a[href*="/cronograma"],#app a[href*="/etapa"],#app a[href="#/nueva"],#app a[href="#/nueva"] ~ h2.subtitulo:first-of-type,#app .fila:has(>[data-campo]),#app h2:has(+ div>[data-accion="estilo"]){display:none!important}#app .tarjetas,#app .columnas,#app .dias,#app .hitos,#app .logros{grid-template-columns:minmax(0,1fr)!important}#app [style*="grid-template-columns"],#app .atletas,#app .cartas,#app .menu,#app .accesos,#app .podio{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px}#app .lapida{width:calc(50% - 10px)!important;min-width:0!important}#app table{display:block;overflow-x:auto;max-width:100%;font-size:13px}#app .marcador{font-size:18px;gap:10px}#app select{max-width:100%}#app .fila{gap:8px}#app .filtros .fila{grid-auto-flow:row;grid-template-columns:repeat(3,minmax(0,1fr))}#app button,#app .btn{padding:0 12px;font-size:14px}}';
   document.head.appendChild(estiloTel);
   // Botón de actualizar (solo teléfono), filtro resaltado y encabezados que te siguen
   (function () {
@@ -2371,7 +2411,8 @@
     else if (ruta[0] === 'cara') app.innerHTML = pintarCara();
     else if (ruta[0] === 'temporada' && ruta[2] === 'logros') app.innerHTML = pintarLogros(ruta[1]);
     else if (ruta[0] === 'temporada' && ruta[2] === 'graficas') app.innerHTML = pintarGraficas(ruta[1]);
-    else if (ruta[0] === 'temporada' && ruta[2] === 'guerra') app.innerHTML = pintarGuerra(ruta[1]);
+    else if (ruta[0] === 'temporada' && ruta[2] === 'competencia') app.innerHTML = pintarPorCompetencia(ruta[1]);
+    else if (ruta[0] === 'temporada' && ruta[2] === 'guerra') { app.innerHTML = pintarGuerra(ruta[1]); const tg = datos.temporadas.find(function (x) { return x.id === ruta[1]; }); if (tg) app.insertAdjacentHTML('beforeend', '<h2 style="text-align:center">🏁 Por competencia</h2>' + bloqueCompetencia(tg, 'eq', [['ventaja', '🚀 Ventaja grupal'], ['super', '🔥 Supervivencias'], ['sabado', '⭐ Sábado']])); }
     else if (ruta[0] === 'temporada' && ruta[2] === 'historia') app.innerHTML = pintarHistoria(ruta[1]);
     else if (ruta[0] === 'temporada' && ruta[2] === 'metas') app.innerHTML = pintarMetas(ruta[1]);
     else if (ruta[0] === 'temporada' && ruta[2] === 'todos') app.innerHTML = pintarTodos(ruta[1]);
@@ -2442,6 +2483,7 @@
       mensaje = 'Se agregaron ' + si.length + ' invitados.';
     }
     else if (accion === 'gala') galaPaso = Number(v);
+    else if (accion === 'comptab') compTab[el.dataset.clave] = v;
     else if (accion === 'par') { borrador.par = v; borrador.lista.forEach(function (p) { p.equipo = null; }); mensaje = 'Cambiaste los colores: elige de nuevo el equipo de cada uno.'; }
     else if (accion === 'rama') borrador.rama = v;
     else if (accion === 'equipoNuevo') borrador.equipo = v === '' ? null : Number(v);
