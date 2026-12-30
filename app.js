@@ -520,8 +520,9 @@
   // Puntos con los que empieza el juego: la supervivencia arranca con 2 para el ganador de la ventaja
   function iniciales(w, dia) {
     const p = [0, 0];
-    const v = w.juegos && w.juegos[0];
-    if (dia !== 0 && dia !== 5 && w.eventos[0] === 'ventaja' && !hayZona(w) && v && v.ganador !== null) p[v.ganador] = 2;
+    const va = w.eventos[0] === 'ventaja' && !hayZona(w) ? 0 : w.eventos[1] === 'ventaja' ? 1 : null;   // la ventaja puede ir lunes o martes
+    const v = va !== null && w.juegos && w.juegos[va];
+    if (dia !== 0 && dia !== 5 && dia !== va && v && v.ganador !== null) p[v.ganador] = 2;
     const c = cofreDe(w);
     if (dia !== 0 && dia !== 5 && c && c.premio === 'puntos') p[persona(temporadaActual(), c.champ[0]).equipo] = 2;
     return p;
@@ -675,7 +676,7 @@
   }
   function ramasDe(modo, w, t) {
     if (modo === 'zona') return [w.riesgo[0]];
-    if (modo === 'trans') return t && w.eventos[0] !== 'boveda' && w.eventos[0] !== 'cofre' && !ramasMedalla(t, w).length ? [] : ['T'];
+    if (modo === 'trans') return t && !/boveda|cofre/.test(w.eventos[0] + w.eventos[1]) && !ramasMedalla(t, w).length ? [] : ['T'];
     if (modo === 'medalla' && t) return ramasMedalla(t, w);
     return ['H', 'M'];
   }
@@ -690,8 +691,8 @@
     if (!w.juegos) w.juegos = {};
     const k = dia + '-' + rama;
     if (!w.juegos[k] && crear) w.juegos[k] = { lv: {}, safe: [], duel: [], pl: [], q: [], next: null, sl: [], st: '', champ: null, br: null };
-    if (w.juegos[k] && dia === 0 && w.eventos[0] === 'boveda') w.juegos[k].boveda = true;
-    if (w.juegos[k] && dia === 0 && w.eventos[0] === 'cofre') w.juegos[k].cofre = true;
+    if (w.juegos[k] && dia < 2 && w.eventos[dia] === 'boveda') w.juegos[k].boveda = true;
+    if (w.juegos[k] && dia < 2 && w.eventos[dia] === 'cofre') w.juegos[k].cofre = true;
     return w.juegos[k];
   }
   function idsInd(t, w, modo, rama) { return activos(t, w).filter(function (p) { return (modo === 'trans' || p.rama === rama) && !(modo === 'zona' && p.id === w.golden); }).map(function (p) { return p.id; }); }
@@ -891,7 +892,8 @@
 
   // ----- El cofre -----
   const PREMIOS_COFRE = { bronce: '🥉 Un bronce', plata: '🥈 Una plata', vida: '❤️ 1 vida extra', inmune: '🛡️ Inmunidad', puntos: '➕ 2 puntos' };
-  function cofreDe(w) { const j = w.juegos && w.juegos['0-T']; return j && j.cofre && j.champ && j.premio ? j : null; }
+  function clave(w, marca) { return ['0-T', '1-T'].find(function (k) { return w.juegos && w.juegos[k] && w.juegos[k][marca]; }); }
+  function cofreDe(w) { const j = w.juegos && w.juegos[clave(w, 'cofre')]; return j && j.champ && j.premio ? j : null; }
   function inmuneCofre(w) { const j = cofreDe(w); return j && j.premio === 'inmune' ? j.champ[0] : null; }
   function premioCofre(s) {
     if (!s.cofre || !s.champ) return '';
@@ -901,7 +903,7 @@
   }
   function abrirCofre() {
     if (girando) return;
-    const w = semanaHabilitada(temporadaActual()), j = w.juegos['0-T'], claves = Object.keys(PREMIOS_COFRE);
+    const w = semanaHabilitada(temporadaActual()), j = w.juegos[clave(w, 'cofre')], claves = Object.keys(PREMIOS_COFRE);
     let i = 0;
     girando = setInterval(function () {
       const el = document.getElementById('cofre');
@@ -2527,7 +2529,7 @@
     else if (accion === 'iganar') ganarInd(Number(el.dataset.dia), el.dataset.rama, v);
     else if (accion === 'ireiniciar') { if (confirm('¿Borrar esta competencia y empezarla de nuevo?')) { delete semanaHabilitada(temporadaActual()).juegos[el.dataset.dia + '-' + el.dataset.rama]; guardar(); } }
     else if (accion === 'iramas') ramaSel = v;
-    else if (accion === 'robar') { const w = semanaHabilitada(temporadaActual()); w.juegos['0-T'].robo = { de: el.dataset.id, tipo: el.dataset.tipo }; guardar(); }
+    else if (accion === 'robar') { const w = semanaHabilitada(temporadaActual()); w.juegos[clave(w, 'boveda')].robo = { de: el.dataset.id, tipo: el.dataset.tipo }; guardar(); }
     else if (accion === 'abrircofre') abrirCofre();
     else if (accion === 'repechaje') { const w = temporadaActual().semanas[semanaSel]; w.repe = true; w.eventos = ['libre', 'libre', 'libre', 'libre', 'libre']; w.riesgo = [null, null]; w.golden = null; w.juegos = {}; guardar(); }
     else if (accion === 'quitarrepe') { const w = temporadaActual().semanas[semanaSel]; if (!Object.keys(w.juegos).length) { delete w.repe; w.eventos = ['ventaja', 'ruta', 'medalla', 'super1', 'super2']; guardar(); } }
@@ -2549,7 +2551,11 @@
     else if (accion === 'addSemana') { const t = temporadaActual(); t.semanas.push({ eventos: SEMANA_BASE.slice(), riesgo: [null, null], habilitada: false }); semanaSel = t.semanas.length - 1; guardar(); }
     else if (accion === 'delSemana') { const t = temporadaActual(); if (t.semanas.length > 1 && confirm('¿Borrar la última semana?')) { t.participantes.forEach(function (p) { if (p.eliminado >= t.semanas.length) delete p.eliminado; }); t.semanas.pop(); guardar(); } }
     else if (accion === 'riesgo') { const w = temporadaActual().semanas[semanaSel], i = Number(el.dataset.eq); w.riesgo[i] = w.riesgo[i] === v ? null : v; w.riesgoManual = true; guardar(); }
-    else if (accion === 'cambiar') { const w = temporadaActual().semanas[semanaSel], i = Number(el.dataset.dia); const l = i !== 0 ? ORDEN_EVENTOS : ['ventaja'].concat(w.eventos[0] === 'boveda' || hayQueRobar(temporadaActual()) ? ['boveda'] : [], 'cofre', ORDEN_EVENTOS.slice(1)); w.eventos[i] = l[(l.indexOf(w.eventos[i]) + 1) % l.length]; guardar(); }
+    else if (accion === 'cambiar') { const w = temporadaActual().semanas[semanaSel], i = Number(el.dataset.dia); const t = temporadaActual(), c = semanaCierre(t), cerrado = c >= 0 && semanaSel > c;
+      const extra = ['ventaja'].concat(w.eventos[i] === 'boveda' || hayQueRobar(t) ? ['boveda'] : [], 'cofre');
+      let l = i === 0 ? extra.concat(ORDEN_EVENTOS.slice(1)) : i === 1 && cerrado ? extra.concat('libre') : ORDEN_EVENTOS;
+      if (i < 2) l = l.filter(function (e) { return e === 'libre' || e !== w.eventos[1 - i]; });   // sin repetir lunes y martes
+      w.eventos[i] = l[(l.indexOf(w.eventos[i]) + 1) % l.length]; guardar(); }
     else if (accion === 'habilitar') { const t = temporadaActual(), w = t.semanas[semanaSel], antes = w.habilitada; t.semanas.forEach(function (s) { s.habilitada = false; }); w.habilitada = !antes; guardar(); }
     else if (accion === 'traer') {
       const t = datos.temporadas.find(function (x) { return x.id === v; });
