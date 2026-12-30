@@ -40,8 +40,10 @@
       const dato = function (x) { return '<span class="dato-temp">' + x + '</span>'; };
       return '<a class="tarjeta-temp" href="#/temporada/' + t.id + '"><span class="titulo">' + esc(t.nombre) + '</span>' +
         dato('👥 ' + t.participantes.length + ' participantes') + dato('🎨 Equipos ' + esc(t.equipos[0].nombre) + ' y ' + esc(t.equipos[1].nombre)) +
-        dato(w ? '📅 Semana ' + (t.semanas.indexOf(w) + 1) + ' en juego' : '📅 Sin semana en juego') +
-        dato(t.etapa ? '🛡️ En etapa individual' : '🛡️ Quedan ' + quedan(t, 'H').length + ' hombres y ' + quedan(t, 'M').length + ' mujeres') +
+        ((t.etapa && t.etapa.final && t.etapa.final.H && t.etapa.final.H.gana && t.etapa.final.M && t.etapa.final.M.gana) ?
+          dato('🏁 Temporada finalizada') + dato('🏆 Campeones: ' + ['H', 'M'].map(function (r) { const p = t.participantes.find(function (x) { return x.id === t.etapa.final[r].gana; }); return p ? esc(p.nombre) : ''; }).join(' y ')) :
+          dato(w ? '📅 Semana ' + (t.semanas.indexOf(w) + 1) + ' en juego' : '📅 Sin semana en juego') +
+          dato(t.etapa ? '🛡️ En etapa individual' : '🛡️ Quedan ' + quedan(t, 'H').length + ' hombres y ' + quedan(t, 'M').length + ' mujeres')) +
         dato(lider ? '👑 Líder: ' + esc(lider.p.nombre) + ' · ' + porc(lider.v, lider.n) : '👑 Aún sin duelos') + '</a>';
     }).join('');
     return '<h1>EXARLOS</h1><div class="accesos">' + accesos + '</div>' +
@@ -150,7 +152,7 @@
   }
 
   // Títulos de la Temporada 1, solo por diversión
-  const TITULOS = { mxoid0yujito: {"Santiago": "El rey de la temporada", "Geo": "La campeona constante", "Alexis": "La corona que se escapó", "Dani": "La rival a la altura", "Ubaldo": "Siete vidas", "Camila": "De menos a más", "David": "El que aprovechó su momento", "Leilani": "La hueso duro de roer", "Luna": "A un paso", "Luis Mario": "El gran ausente", "Azul": "La luchadora discreta", "Arturo": "Se apagó la chispa", "Majo": "La promesa", "Leonardo": "El colado", "Allison": "La caída libre", "Mafer": "Sin despegar", "Alan": "El eterno nominado", "Víctor": "Despertó tarde", "Dulce": "El vuelo cortado", "Sofia": "El buen inicio", "César": "La gran injusticia", "Paola": "No encontró el ritmo", "Osmar": "Apenas calentaba", "José": "El primero en caer"} };
+  const TITULOS = { mxy879x5c9ke: {"Norma": "La reina absoluta", "Omar": "A prueba de domingos", "Gustavo": "El incansable", "Yara": "La corona a un paso", "Paulo": "El guerrero del podio", "Albores": "La intocable de oro", "Fabián": "El candidato silencioso", "Wendy": "La gran resurrección", "Armando": "A las puertas", "Tamara": "Cinco domingos y contando", "Hanny": "Merecía más", "Héctor": "El que volvió por más", "Ingrid": "Dueña del domingo", "Daniel": "El refuerzo peleador", "Mauricio": "Un domingo bastó", "Romina": "La gran injusticia", "Pulido": "El destello más brillante", "Flores": "El sobreviviente", "Michell": "Hueso duro", "Abril": "Luchó hasta el final", "Elías": "De más a menos", "Liliana": "Llegó tarde, se fue pronto", "Alejandro": "El paso fugaz", "Erick": "Sin tiempo de adaptarse", "Ivori": "No despegó", "Marco": "Apenas agarraba vuelo", "Valeria": "Adiós temprano", "Giancarlo": "El primero en despedirse"}, mxoid0yujito: {"Santiago": "El rey de la temporada", "Geo": "La campeona constante", "Alexis": "La corona que se escapó", "Dani": "La rival a la altura", "Ubaldo": "Siete vidas", "Camila": "De menos a más", "David": "El que aprovechó su momento", "Leilani": "La hueso duro de roer", "Luna": "A un paso", "Luis Mario": "El gran ausente", "Azul": "La luchadora discreta", "Arturo": "Se apagó la chispa", "Majo": "La promesa", "Leonardo": "El colado", "Allison": "La caída libre", "Mafer": "Sin despegar", "Alan": "El eterno nominado", "Víctor": "Despertó tarde", "Dulce": "El vuelo cortado", "Sofia": "El buen inicio", "César": "La gran injusticia", "Paola": "No encontró el ritmo", "Osmar": "Apenas calentaba", "José": "El primero en caer"} };
   function titulo(t, p) {
     const x = TITULOS[t.id] && TITULOS[t.id][p.nombre.trim()];
     return x ? '<div style="margin-top:8px;padding-top:6px;border-top:1px dashed #44445F;color:#FFD23F;font-style:italic;font-size:14px;text-align:center">“' + x + '”</div>' : '';
