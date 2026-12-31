@@ -71,11 +71,13 @@
         l.push({ clave: t.id + '|' + p.id, nombre: p.nombre, rama: p.rama, equipo: p.equipo, temp: t.nombre, fijo: fijo, dur: dur, larga: dur > sem / 2, ef: v.n ? v.v / v.n : 0 });
       });
     });
-    l.sort(function (a, c) { return (c.fijo - a.fijo) || (c.larga - a.larga) || (a.larga ? c.ef - a.ef : c.dur - a.dur || c.ef - a.ef); });
+    // quien está en el promedio (50 %) o arriba también tiene su invitación asegurada
+    l.forEach(function (x) { x.bueno = x.ef >= 0.5; });
+    l.sort(function (a, c) { return (c.fijo - a.fijo) || (c.bueno - a.bueno) || (c.larga - a.larga) || (a.larga ? c.ef - a.ef : c.dur - a.dur || c.ef - a.ef); });
     const cupo = {};
     l.forEach(function (x) {
       const k = x.equipo + x.rama; cupo[k] = cupo[k] || 0;
-      x.marcado = b.marcas && b.marcas[x.clave] !== undefined ? b.marcas[x.clave] : x.fijo || cupo[k] < b.tam;
+      x.marcado = b.marcas && b.marcas[x.clave] !== undefined ? b.marcas[x.clave] : x.fijo || x.bueno || cupo[k] < b.tam;
       if (x.marcado) cupo[k]++;
     });
     return { lista: l, cupo: cupo };
@@ -2460,8 +2462,8 @@
   (function () {
     const st = document.createElement('style');
     st.textContent = '#actualizar{display:none}@media (max-width:700px){#actualizar{display:inline-flex;position:fixed;right:10px;top:10px;z-index:60;min-height:42px;padding:0 14px}}' +
-      '#app .filtros button.activo{background:#FFD23F;border-color:#FFD23F;color:#0B0B18;box-shadow:0 0 18px #FFD23F}#app .filtros button.activo::before{content:"✔\\00a0"}' +
-      '#app th.marcada{background:#FFD23F!important;color:#0B0B18!important}#app td.marcada{background:#4A3D0C!important;font-weight:700}' +
+      '#app .filtros button.activo{background:var(--tarjeta);border-color:#44445F;color:var(--letra);box-shadow:inset 0 -4px 0 #3DF5FF}' +
+      '#app th.marcada{box-shadow:inset 0 -3px 0 #3DF5FF}' +
       '#app th{position:relative;z-index:5;background:#0B0B18}';
     document.head.appendChild(st);
     const b = document.createElement('button');
