@@ -524,7 +524,7 @@
     const v = va !== null && w.juegos && w.juegos[va];
     if (dia !== 0 && dia !== 5 && dia !== va && v && v.ganador !== null) p[v.ganador] = 2;
     const c = cofreDe(w);
-    if (dia !== 0 && dia !== 5 && c && c.premio === 'puntos') p[persona(temporadaActual(), c.champ[0]).equipo] = 2;
+    if (dia !== 0 && dia !== 5) premiosDelCofre(c).forEach(function (x) { if (x.p === 'puntos') p[persona(temporadaActual(), x.de).equipo] = 2; });
     return p;
   }
   function puntos(j, ini) {
@@ -607,7 +607,7 @@
         return '<button class="ficha' + (seleccion[e.tag + p.id] ? ' sel' : '') + '" data-accion="sabtoggle" data-valor="' + e.tag + p.id + '">' + esc(p.nombre) + '</button>'; }).join('') + '</div>';
     }).join('');
   }
-  function juegan(t, j) { return activos(t, semanaHabilitada(t)).filter(function (p) { return !j.ids || j.ids.indexOf(p.id) >= 0; }); }
+  function juegan(t, j) { return activos(t, semanaHabilitada(t)).filter(function (p) { return (!j.ids || j.ids.indexOf(p.id) >= 0) && p.id !== j.banca; }); }
   function premioSabado(t, w) {
     const j = w.juegos && w.juegos[5];
     if (!j || j.ganador === null) return '';
@@ -621,7 +621,8 @@
   function vidasSabado(w) {
     const e = w.elim, j = w.juegos && w.juegos[5];
     if (e.reg.length || e.usos.length) return;
-    w.nominados.forEach(function (i) { const c = cofreDe(w); e.vidas[i] = 5 + (j && j.ganador !== null && j.premio === i ? 1 : 0) + (c && c.premio === 'vida' && c.champ[0] === i ? 1 : 0); });
+    w.nominados.forEach(function (i) { const de = function (tipo, campo) { return delCofre(w, tipo).filter(function (x) { return x[campo] === i; }).length; };
+      e.vidas[i] = 5 + (j && j.ganador !== null && j.premio === i ? 1 : 0) + de('vida', 'de') - de('golpe', 'a'); });
   }
 
   function juegoActual(t, dia) {
@@ -879,7 +880,7 @@
       Object.keys(w.juegos || {}).forEach(function (k) {
         const j = w.juegos[k];
         if (!j.champ) return;
-        if (j.boveda || j.cofre) { if (j.robo) { const c = j.robo.tipo === 'plata' ? 'p' : 'b'; de(j.champ[0])[c]++; if (j.robo.de) de(j.robo.de)[c]--; } return; }
+        if (j.boveda || j.cofre) { (j.cofres || []).forEach(function (x) { const m = { oro: 'o', plata: 'p', bronce: 'b' }[x.p]; if (m) de(x.de)[m]++; }); if (j.robo) { const c = j.robo.tipo === 'plata' ? 'p' : 'b'; de(j.champ[0])[c]++; if (j.robo.de) de(j.robo.de)[c]--; } return; }
         if (/-T$/.test(k)) de(j.champ[0]).tr++; else { de(j.champ[0]).o++; de(j.champ[1]).p++; if (j.br) de(j.br).b++; }
       });
       ((w.elim && w.elim.usos) || []).forEach(function (u) { if (u.tipo === 'oro') de(u.de).uo++; if (u.tipo === 'trans') de(u.de).ut++; });
@@ -891,15 +892,39 @@
   }
 
   // ----- El cofre -----
-  const PREMIOS_COFRE = { bronce: '🥉 Un bronce', plata: '🥈 Una plata', vida: '❤️ 1 vida extra', inmune: '🛡️ Inmunidad', puntos: '➕ 2 puntos' };
+  const PREMIOS_COFRE = { bronce: '🥉 Un bronce', plata: '🥈 Una plata', vida: '❤️ 1 vida extra', inmune: '🛡️ Inmunidad', puntos: '➕ 2 puntos', golpe: '💔 Golpe', escudo: '🤝 Escudo regalado', banca: '🚫 Banca', oro: '🥇 Un oro', doble: '✖️2 Doble o nada' };
+  const PESOS = { bronce: 16, plata: 12, vida: 14, inmune: 10, puntos: 12, golpe: 12, escudo: 10, banca: 10, oro: 4, doble: 10 };
+  function premiosDelCofre(j) { return j ? j.cofres || (j.premio && j.premio !== 'doble' ? [{ p: j.premio, de: j.champ[0] }] : []) : []; }
+  function delCofre(w, tipo) { return premiosDelCofre(cofreDe(w)).filter(function (x) { return x.p === tipo; }); }
+  function inmunes(w) { return delCofre(w, 'inmune').map(function (x) { return x.de; }).concat(delCofre(w, 'escudo').map(function (x) { return x.a; })); }
+  // botones para elegir a quién se le aplica un premio
+  function eleccion(t, w, x, i) {
+    const boton = function (p, dia) { return '<button class="' + (x.a === p.id && x.dia === dia ? 'dorado' : '') + '" data-accion="cofrea" data-i="' + i + '" data-id="' + p.id + '"' + (dia ? ' data-dia="' + dia + '"' : '') + (w.elim && w.elim.reg.length ? ' disabled' : '') + '>' + esc(p.nombre) + '</button>'; };
+    const dueno = persona(t, x.de), todos = activos(t, w), rivales = todos.filter(function (p) { return p.equipo !== dueno.equipo; });
+    const caja = function (texto, lista, dia) { return '<div class="aviso">' + texto + '</div><div class="fila">' + lista.map(function (p) { return boton(p, dia); }).join('') + '</div>'; };
+    if (x.p === 'escudo') return caja('🤝 ' + esc(dueno.nombre) + ': ¿a qué compañero le das inmunidad?', todos.filter(function (p) { return p.equipo === dueno.equipo && p.id !== x.de; }));
+    if (x.p === 'banca') return caja('🚫 ¿Qué rival se queda fuera el jueves?', rivales, 3) + caja('…o el viernes', rivales, 4);
+    if (x.p === 'golpe') {
+      if (!w.nominados) return '<div class="aviso">💔 El Golpe se elige en Eliminación, cuando ya haya nominados.</div>';
+      const l = rivales.filter(function (p) { return w.nominados.indexOf(p.id) >= 0; });
+      return l.length ? caja('💔 ¿Qué nominado rival empieza con 1 vida menos?', l) : '<div class="aviso">💔 No hay nominados rivales: el Golpe se pierde.</div>';
+    }
+    return '';
+  }
   function clave(w, marca) { return ['0-T', '1-T'].find(function (k) { return w.juegos && w.juegos[k] && w.juegos[k][marca]; }); }
   function cofreDe(w) { const j = w.juegos && w.juegos[clave(w, 'cofre')]; return j && j.champ && j.premio ? j : null; }
-  function inmuneCofre(w) { const j = cofreDe(w); return j && j.premio === 'inmune' ? j.champ[0] : null; }
+  
   function premioCofre(s) {
     if (!s.cofre || !s.champ) return '';
-    const notas = { bronce: '', plata: '', vida: 'Solo vale este domingo y si queda nominado.', inmune: 'No puede ser nominado esta semana.', puntos: 'Su equipo empieza las supervivencias con 2 puntos.' };
-    return '<div class="reel"><span id="cofre">' + (s.premio ? PREMIOS_COFRE[s.premio] : '❔ ❔ ❔') + '</span></div>' +
-      (s.premio ? '<div class="aviso">' + notas[s.premio] + '</div>' : '<div class="fila"><button class="principal" data-accion="abrircofre">🎰 Abrir el cofre</button></div>');
+    const t = temporadaActual(), w = semanaHabilitada(t), nom = function (id) { return esc(persona(t, id).nombre); };
+    let h = '<div class="reel"><span id="cofre">' + (s.premio ? PREMIOS_COFRE[s.premio] : '❔ ❔ ❔') + '</span></div>';
+    const abrir = function (texto) { return '<div class="fila"><button class="principal" data-accion="abrircofre">🎰 ' + texto + '</button></div>'; };
+    if (!s.premio) return h + abrir('Abrir el cofre');
+    if (s.premio === 'doble' && !s.dueno) return h + '<div class="aviso">✖️2 Doble o nada: corren los dos finalistas. Toca al ganador.</div><div class="fila">' +
+      [s.champ[0], s.champ[1]].map(function (id) { return '<button class="lado" data-accion="doblegana" data-id="' + id + '">' + nom(id) + '</button>'; }).join('<b>VS</b>') + '</div>';
+    if (s.giros > 0) h += '<div class="aviso">' + nom(s.dueno) + ' abre el cofre: quedan ' + s.giros + '</div>' + abrir('Abrir otra vez');
+    const notas = { vida: 'Vale este domingo, si queda nominado.', inmune: 'No puede ser nominado esta semana.', puntos: 'Su equipo empieza las supervivencias con 2 puntos.' };
+    return h + premiosDelCofre(s).map(function (x, i) { return '<div class="aviso">' + nom(x.de) + ' · ' + PREMIOS_COFRE[x.p] + (notas[x.p] ? ' — ' + notas[x.p] : '') + '</div>' + eleccion(t, w, x, i); }).join('');
   }
   function abrirCofre() {
     if (girando) return;
@@ -908,12 +933,60 @@
     girando = setInterval(function () {
       const el = document.getElementById('cofre');
       if (el) el.textContent = PREMIOS_COFRE[claves[i % claves.length]];
-      if (++i < 15) return;
+      if (++i < 20) return;
       clearInterval(girando); girando = null;
-      j.premio = claves[Math.floor(Math.random() * claves.length)];
-      if (j.premio === 'bronce' || j.premio === 'plata') j.robo = { de: '', tipo: j.premio };
+      const bolsa = claves.filter(function (c) { return !(j.giros > 0 && c === 'doble'); });
+      let n = Math.random() * bolsa.reduce(function (a, c) { return a + PESOS[c]; }, 0);
+      const sale = bolsa.find(function (c) { n -= PESOS[c]; return n < 0; }) || bolsa[0];
+      if (j.giros > 0) { j.cofres.push({ p: sale, de: j.dueno }); j.giros--; j.premio = sale; }
+      else { j.premio = sale; j.cofres = sale === 'doble' ? [] : [{ p: sale, de: j.champ[0] }]; }
       guardar(); pintar();
     }, 100);
+  }
+  function dobleGana(id) {
+    const w = semanaHabilitada(temporadaActual()), j = w.juegos[clave(w, 'cofre')];
+    j.reg.push([id, id === j.champ[0] ? j.champ[1] : j.champ[0]]);   // la carrera cuenta para la efectividad
+    j.dueno = id; j.giros = id === j.champ[0] ? 2 : 1;
+    guardar();
+  }
+  // Golden One: 1 vez por semana cambia una carrera perdida por ganada (marcador, vidas y efectividad)
+  function avisoGolden() {
+    const m = location.hash.match(/\/competencias\/([0-5])$/);
+    if (!m) return;
+    const t = temporadaActual(), w = t && semanaHabilitada(t);
+    if (!w || !w.golden || w.repe || !app.firstElementChild) return;
+    const dia = Number(m[1]), g = w.golden, nom = function (i) { return [].concat(i).map(function (x) { return esc(persona(t, x).nombre); }).join(' + '); };
+    const opciones = [];
+    const boton = function (datos, texto) { return '<button class="dorado" data-accion="gcambio" ' + datos + '>' + texto + '</button>'; };
+    const j = w.juegos && w.juegos[dia];
+    if (j && j.rondas) j.rondas.forEach(function (r, ri) { (r.duelos || []).forEach(function (d, di) {
+      const lado = [].concat(d.a).indexOf(g) >= 0 ? 0 : [].concat(d.b).indexOf(g) >= 0 ? 1 : null;
+      if (lado !== null && d.ganador === 1 - lado) opciones.push(boton('data-dia="' + dia + '" data-r="' + ri + '" data-d="' + di + '" data-lado="' + lado + '"', 'Perdió vs ' + nom(lado ? d.a : d.b)));
+    }); });
+    ['H', 'M', 'T'].forEach(function (rama) {   // individuales: solo la última carrera
+      const x = w.juegos && w.juegos[dia + '-' + rama], u = x && x.reg && x.reg[x.reg.length - 1];
+      if (u && u[1] === g && x.hist && x.hist.length) opciones.push(boton('data-dia="' + dia + '" data-rama="' + rama + '"', 'Perdió vs ' + nom(u[0])));
+    });
+    const h = w.gcambio ? '<div class="aviso">👑 Golden One: cambio de la semana ya usado (' + esc(w.gcambio) + ') <button data-accion="gliberar">Liberar</button></div>' :
+      opciones.length ? '<div class="aviso">👑 ' + nom(g) + ' puede voltear una carrera perdida (1 vez por semana)</div><div class="fila">' + opciones.join('') + '</div>' : '';
+    if (h) app.firstElementChild.insertAdjacentHTML('afterend', h);
+  }
+  function cambiarGolden(el) {
+    const t = temporadaActual(), w = semanaHabilitada(t), dia = Number(el.dataset.dia);
+    if (w.gcambio) return;
+    const texto = persona(t, w.golden).nombre + ': ' + el.textContent.trim();
+    if (el.dataset.rama) { deshacerInd(dia, el.dataset.rama); ganarInd(dia, el.dataset.rama, w.golden); }
+    else ganar(dia, Number(el.dataset.r), Number(el.dataset.d), Number(el.dataset.lado));
+    w.gcambio = texto; guardar();
+  }
+
+  // en Eliminación: elegir el Golpe
+  function avisoGolpe() {
+    if (location.hash.slice(-18) !== '/competencias/elim') return;
+    const t = temporadaActual(), w = t && semanaHabilitada(t);
+    if (!w || !w.nominados) return;
+    const h = premiosDelCofre(cofreDe(w)).map(function (x, i) { return x.p === 'golpe' ? eleccion(t, w, x, i) : ''; }).join('');
+    if (h && app.firstElementChild) app.firstElementChild.insertAdjacentHTML('afterend', h);
   }
 
   // ----- La bóveda -----
@@ -980,7 +1053,7 @@
   }
 
   // ----- nominados -----
-  function candidatos(t, w) { const fuera = blindados(t, w); return activos(t, w).filter(function (p) { return p.rama === w.riesgo[p.equipo] && p.id !== w.golden && p.id !== inmuneCofre(w) && fuera.indexOf(p.id) < 0; }); }
+  function candidatos(t, w) { const fuera = blindados(t, w); return activos(t, w).filter(function (p) { return p.rama === w.riesgo[p.equipo] && p.id !== w.golden && inmunes(w).indexOf(p.id) < 0 && fuera.indexOf(p.id) < 0; }); }
 
   function sugerir(t, w) {
     const global = marcas(t.semanas.slice(0, t.semanas.indexOf(w) + 1)), semana = marcas([w]), cand = candidatos(t, w), lista = [];
@@ -1531,7 +1604,7 @@
     (t.semanas || []).forEach(function (w, n) {
       Object.keys(w.juegos || {}).forEach(function (k) {
         const j = w.juegos[k], partes = k.split('-'), dia = Number(partes[0]), rama = partes[1];
-        if (j.boveda || j.cofre) { if (j.robo) { if (r[j.champ[0]]) r[j.champ[0]][j.robo.tipo]++; if (r[j.robo.de]) r[j.robo.de][j.robo.tipo]--; } }
+        if (j.boveda || j.cofre) { (j.cofres || []).forEach(function (x) { if (/^(oro|plata|bronce)$/.test(x.p) && r[x.de]) r[x.de][x.p]++; }); if (j.robo) { if (r[j.champ[0]]) r[j.champ[0]][j.robo.tipo]++; if (r[j.robo.de]) r[j.robo.de][j.robo.tipo]--; } }
         else if (j.champ) { if (rama === 'T') r[j.champ[0]] && r[j.champ[0]].trans++; else [['oro', j.champ[0]], ['plata', j.champ[1]], ['bronce', j.br]].forEach(function (x) { if (r[x[1]]) r[x[1]][x[0]]++; }); }
         else if (/^tk/.test(rama)) { if (r[j.rutaGana]) r[j.rutaGana].tokens++; if (j.final && r[j.ganador]) r[j.ganador].tokens++; }
         else if (/^eq/.test(rama) && j.ganador !== null) {
@@ -2403,7 +2476,7 @@
     });
   }
   window.addEventListener('scroll', fijarEncabezados, { passive: true });
-  function pintar() { dibujar(); resaltarEmojis(); balancear(); alinear(); marcarColumna(); fijarEncabezados(); celebrar(); }
+  function pintar() { dibujar(); avisoGolpe(); avisoGolden(); resaltarEmojis(); balancear(); alinear(); marcarColumna(); fijarEncabezados(); celebrar(); }
   function dibujar() {
     const ruta = location.hash.replace(/^#\/?/, '').split('/');
     if (ruta[0] !== 'atleta' && location.hash) origen = location.hash;
@@ -2494,7 +2567,7 @@
     else if (accion === 'semana') semanaSel = Number(v);
     else if (accion === 'abrirGolden') pickerAbierto = !pickerAbierto;
     else if (accion === 'golden') { temporadaActual().semanas[semanaSel].golden = v || null; pickerAbierto = false; guardar(); }
-    else if (accion === 'sortear') { iniciarSorteo(Number(el.dataset.dia), function (t) { const j = juegoActual(t, Number(el.dataset.dia)); if (Number(el.dataset.dia) === 5 && !j.ids) j.ids = elegidosSabado(t, semanaHabilitada(t)).ids; j.rondas.push(armarRonda({ participantes: juegan(t, j) }, j, j.rondas.filter(function (r) { return !r.tipo; }).length)); }); return; }
+    else if (accion === 'sortear') { iniciarSorteo(Number(el.dataset.dia), function (t) { const j = juegoActual(t, Number(el.dataset.dia)); if (Number(el.dataset.dia) === 5 && !j.ids) j.ids = elegidosSabado(t, semanaHabilitada(t)).ids; const banca = delCofre(semanaHabilitada(t), 'banca').find(function (x) { return x.dia === Number(el.dataset.dia) && x.a; }); if (banca) j.banca = banca.a; j.rondas.push(armarRonda({ participantes: juegan(t, j) }, j, j.rondas.filter(function (r) { return !r.tipo; }).length)); }); return; }
     else if (accion === 'isortear') { const d = Number(el.dataset.dia), r = el.dataset.rama; iniciarSorteo(d, function (t) { sortearInd(t, d, r); }); return; }
     else if (accion === 'rsortear') { const d = Number(el.dataset.dia), r = el.dataset.rama; iniciarSorteo(d, function (t) { sortearRuta(t, d, r); }, r); return; }
     else if (accion === 'rganar') ganarRuta(Number(el.dataset.dia), el.dataset.rama, Number(el.dataset.ronda), Number(el.dataset.duelo), Number(v));
@@ -2531,6 +2604,10 @@
     else if (accion === 'iramas') ramaSel = v;
     else if (accion === 'robar') { const w = semanaHabilitada(temporadaActual()); w.juegos[clave(w, 'boveda')].robo = { de: el.dataset.id, tipo: el.dataset.tipo }; guardar(); }
     else if (accion === 'abrircofre') abrirCofre();
+    else if (accion === 'gcambio') cambiarGolden(el);
+    else if (accion === 'gliberar') { delete semanaHabilitada(temporadaActual()).gcambio; guardar(); }
+    else if (accion === 'doblegana') dobleGana(el.dataset.id);
+    else if (accion === 'cofrea') { const w = semanaHabilitada(temporadaActual()), j = w.juegos[clave(w, 'cofre')]; j.cofres = premiosDelCofre(j); const x = j.cofres[Number(el.dataset.i)]; x.a = el.dataset.id; if (el.dataset.dia) x.dia = Number(el.dataset.dia); if (w.nominados && w.elim) vidasSabado(w); guardar(); }
     else if (accion === 'repechaje') { const w = temporadaActual().semanas[semanaSel]; w.repe = true; w.eventos = ['libre', 'libre', 'libre', 'libre', 'libre']; w.riesgo = [null, null]; w.golden = null; w.juegos = {}; guardar(); }
     else if (accion === 'quitarrepe') { const w = temporadaActual().semanas[semanaSel]; if (!Object.keys(w.juegos).length) { delete w.repe; w.eventos = ['ventaja', 'ruta', 'medalla', 'super1', 'super2']; guardar(); } }
     else if (accion === 'verdia') { repeDia = el.dataset.id === '' ? null : Number(el.dataset.id); repeK = null; }
