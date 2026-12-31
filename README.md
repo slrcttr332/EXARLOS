@@ -78,12 +78,18 @@ Abre `index.html` con doble clic (mejor en Chrome o Edge).
 - Se juega como supervivencia, desde 0-0. Los nominados pueden participar.
 - Premio: 1 sola vida extra para un nominado propio. Si no hay, se regala a un rival.
 
-## La bóveda y El cofre (lunes)
+## La bóveda y El cofre (lunes, y martes tras cerrar tokens)
 
-Se eligen en el Cronograma en lugar de la ventaja grupal; esa semana las supervivencias empiezan 0-0. Participan todos, mixto, a 2 vidas, con un ganador.
+Se eligen en el Cronograma. Van en lunes en lugar de la ventaja grupal y, con los tokens cerrados, también en martes (donde además puede ir la ventaja). No se repite la misma competencia en lunes y martes. Sin ventaja grupal, las supervivencias empiezan 0-0. Participan todos, mixto, a 2 vidas, con un ganador.
 
 - **Bóveda:** el ganador roba una plata o un bronce a un rival. Aparece cuando ya hay medallas; si no hay qué robar, recibe un bronce nuevo.
-- **Cofre:** premio al azar entre bronce, plata, inmunidad por la semana, 2 puntos en las supervivencias o 1 vida extra (solo ese domingo y si queda nominado).
+- **Cofre:** premio al azar:
+  - Bronce, plata u oro (el oro sale muy poco).
+  - 1 vida extra (solo ese domingo y si queda nominado), inmunidad o 2 puntos en las supervivencias.
+  - **Golpe:** un nominado rival empieza el domingo con 1 vida menos. Se elige en Eliminación.
+  - **Escudo regalado:** inmunidad para un compañero.
+  - **Banca:** un rival no juega la supervivencia del jueves o del viernes.
+  - **Doble o nada:** corren los 2 finalistas. Si gana el campeón, abre 2 veces; si gana el subcampeón, le quita el cofre y abre 1.
 
 ## Repechaje
 
@@ -96,3 +102,16 @@ Se eligen en el Cronograma en lugar de la ventaja grupal; esa semana las supervi
 
 - Equipo Amarillo (antes Rojos) y Negro (antes Azules). Invitados de todas las temporadas anteriores; tú decides el tamaño.
 - Entran fijos los que llegaron a la etapa individual, menos los campeones. Se completa con quienes más duraron y mejor efectividad tuvieron.
+
+## Golden One: cambiar una carrera
+
+Además de su inmunidad y la vida que regala, 1 vez por semana puede voltear una carrera que perdió. Cambia el marcador o las vidas y también la efectividad. En juegos individuales y desempates solo se puede con la última carrera.
+
+## Rama en riesgo
+
+En la semana 1 son los hombres. Después la página marca en cada equipo la rama con más gente; en empate, la contraria a la última que salió. Una rama con 4 en total ya no peligra. Puedes cambiarla a mano.
+
+## Estadísticas y detalles
+
+- **Por competencia:** top 3 y tabla completa de Medallas, Ruta, Bóveda y Cofre. Las de equipos están al final de Guerra de equipos.
+- **All Star:** además de los fijos, quien tenga 50 % o más queda recomendado.
