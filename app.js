@@ -951,18 +951,24 @@
   }
   // Golden One: 1 vez por semana cambia una carrera perdida por ganada (marcador, vidas y efectividad)
   function avisoGolden() {
-    const m = location.hash.match(/\/competencias\/([0-5])$/);
+    const m = location.hash.match(/\/competencias\/([0-5]|s3)$/);
     if (!m) return;
     const t = temporadaActual(), w = t && semanaHabilitada(t);
     if (!w || !w.golden || w.repe || !app.firstElementChild) return;
-    const dia = Number(m[1]), g = w.golden, nom = function (i) { return [].concat(i).map(function (x) { return esc(persona(t, x).nombre); }).join(' + '); };
+    const dia = m[1] === 's3' ? 's3' : Number(m[1]), g = w.golden, nom = function (i) { return [].concat(i).map(function (x) { return esc(persona(t, x).nombre); }).join(' + '); };
     const opciones = [];
     const boton = function (datos, texto) { return '<button class="dorado" data-accion="gcambio" ' + datos + '>' + texto + '</button>'; };
-    const j = w.juegos && w.juegos[dia];
-    if (j && j.rondas) j.rondas.forEach(function (r, ri) { (r.duelos || []).forEach(function (d, di) {
-      const lado = [].concat(d.a).indexOf(g) >= 0 ? 0 : [].concat(d.b).indexOf(g) >= 0 ? 1 : null;
-      if (lado !== null && d.ganador === 1 - lado) opciones.push(boton('data-dia="' + dia + '" data-r="' + ri + '" data-d="' + di + '" data-lado="' + lado + '"', 'Perdió vs ' + nom(lado ? d.a : d.b)));
-    }); });
+    ['', '-eqH', '-eqM'].forEach(function (sufijo) {
+      const j = w.juegos && w.juegos[dia + sufijo];
+      if (j && j.rondas) j.rondas.forEach(function (r, ri) { (r.duelos || []).forEach(function (d, di) {
+        const lado = [].concat(d.a).indexOf(g) >= 0 ? 0 : [].concat(d.b).indexOf(g) >= 0 ? 1 : null;
+        if (lado !== null && d.ganador === 1 - lado) opciones.push(boton('data-dia="' + dia + '" data-eq="' + sufijo.slice(3) + '" data-r="' + ri + '" data-d="' + di + '" data-lado="' + lado + '"', 'Perdió vs ' + nom(lado ? d.a : d.b)));
+      }); });
+    });
+    ['H', 'M'].forEach(function (rama) {   // desempates de tokens: solo la última carrera
+      const x = w.juegos && w.juegos[dia + '-tk' + rama], u = x && x.reg && x.reg[x.reg.length - 1];
+      if (u && u[1] === g && x.hist && x.hist.length) opciones.push(boton('data-dia="' + dia + '" data-tk="' + rama + '"', 'Desempate: perdió vs ' + nom(u[0])));
+    });
     ['H', 'M', 'T'].forEach(function (rama) {   // individuales: solo la última carrera
       const x = w.juegos && w.juegos[dia + '-' + rama], u = x && x.reg && x.reg[x.reg.length - 1];
       if (u && u[1] === g && x.hist && x.hist.length) opciones.push(boton('data-dia="' + dia + '" data-rama="' + rama + '"', 'Perdió vs ' + nom(u[0])));
@@ -972,11 +978,20 @@
     if (h) app.firstElementChild.insertAdjacentHTML('afterend', h);
   }
   function cambiarGolden(el) {
-    const t = temporadaActual(), w = semanaHabilitada(t), dia = Number(el.dataset.dia);
+    const t = temporadaActual(), w = semanaHabilitada(t), x = el.dataset, dia = x.dia === 's3' ? 's3' : Number(x.dia);
     if (w.gcambio) return;
     const texto = persona(t, w.golden).nombre + ': ' + el.textContent.trim();
-    if (el.dataset.rama) { deshacerInd(dia, el.dataset.rama); ganarInd(dia, el.dataset.rama, w.golden); }
-    else ganar(dia, Number(el.dataset.r), Number(el.dataset.d), Number(el.dataset.lado));
+    if (x.tk) {
+      ramaSel = x.tk;
+      accionToken(t, w, 'tkdeshacer', el);
+      accionToken(t, w, 'tkgana', { dataset: { dia: x.dia, id: w.golden } });
+    } else if (x.rama) { deshacerInd(dia, x.rama); ganarInd(dia, x.rama, w.golden); }
+    else if (x.eq) ganarRuta(dia, x.eq, Number(x.r), Number(x.d), Number(x.lado));
+    else if (dia === 's3') {
+      const j = w.juegos.s3, d = j.rondas[Number(x.r)].duelos[Number(x.d)];
+      d.ganador = Number(x.lado);
+      const p = puntos(j, [0, 0]); j.ganador = p[0] >= MARCA_META ? 0 : p[1] >= MARCA_META ? 1 : null;
+    } else ganar(dia, Number(x.r), Number(x.d), Number(x.lado));
     w.gcambio = texto; guardar();
   }
 
